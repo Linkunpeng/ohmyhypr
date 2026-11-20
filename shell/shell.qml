@@ -12,6 +12,7 @@ import "bar"
 import "connectivity"
 import "omnibox"
 import "notifications"
+import "power"
 import "services"
 import "shortcuts"
 import "themes"
@@ -57,6 +58,15 @@ ShellRoot {
     WallpaperPicker {}
 
     ShortcutGuide {}
+
+    PowerMenu { id: powerMenu }
+
+    GlobalShortcut {
+        appid: "ohmyhypr"
+        name: "power-menu"
+        description: "Power menu"
+        onPressed: powerMenu.toggle()
+    }
 
     GlobalShortcut {
         appid: "ohmyhypr"

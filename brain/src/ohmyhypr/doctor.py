@@ -25,6 +25,7 @@ BINARIES = {
     "hyprlock": False,
     "hypridle": False,
     "loginctl": False,
+    "systemctl": False,
     "busctl": False,
     "iwctl": False,
     "bluetoothctl": False,

@@ -51,6 +51,7 @@ AI 配置：复制 [config/ohmyhypr.example.toml](config/ohmyhypr.example.toml) 
 |---|---|---|
 | `Alt+K` | 全部快捷键速查表 | ✅ |
 | `Alt+B` | 显示 / 隐藏状态栏 | ✅ |
+| `Alt+P` | 电源菜单，确认后关机或重启 | ✅ |
 | `Super+Space` | Omnibox：问任何事 / 让桌面做事 | 雏形 |
 | `Super+Shift+S` | 框选截图 → Satty 标注 / 复制 / 保存 | ✅ |
 | `Super+.` | 对选中文本：翻译 / 解释 / 润色 | 规划中 |

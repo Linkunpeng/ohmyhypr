@@ -28,6 +28,7 @@
 | 蓝牙 | BlueZ、`busctl`、`bluetoothctl` | 右键状态栏网速模块可开关、扫描和管理设备 | [connectivity.py](../brain/src/ohmyhypr/connectivity.py) |
 | 发送通知 | `notify-send` | Shell 用它发送通知，由通知服务显示 | [Omh.qml](../shell/services/Omh.qml) |
 | 锁屏与空闲管理 | hyprlock、hypridle、`loginctl` | `Alt+L` 锁屏；非嵌套会话按配置空闲或睡眠前锁屏 | [lockscreen.py](../brain/src/ohmyhypr/lockscreen.py)、[配置示例](../config/ohmyhypr.example.toml) |
+| 电源菜单 | Quickshell、`systemctl` | `Alt+P` 打开，确认后关机或重启；嵌套会话中仅预览菜单 | [binds.lua](../hypr/lua/omh/binds.lua)、[PowerMenu.qml](../shell/power/PowerMenu.qml) |
 | 壁纸与取色 | Quickshell、`ffmpeg` | `Super+Shift+W` 选择壁纸；生成的配色同步到 Quickshell 和 Hyprland | [appearance.md](appearance.md)、[palette.py](../brain/src/ohmyhypr/palette.py) |
 | 输入法 | Fcitx5（`fcitx5`） | 非嵌套会话启动，设置 `XMODIFIERS` | [autostart.lua](../hypr/lua/omh/autostart.lua)、[env.lua](../hypr/lua/omh/env.lua) |
 | 剪贴板 | wl-clipboard（`wl-paste`）、cliphist | Brain 可读取文本；非嵌套会话监听文本和图片并存入历史 | [context.py](../brain/src/ohmyhypr/context.py)、[autostart.lua](../hypr/lua/omh/autostart.lua) |
@@ -53,7 +54,7 @@
 
 ## 检查与维护
 
-- `make doctor` 当前检查 `Hyprland`、`hyprctl`、`qs`、`wl-paste`、`grim`、`slurp`、`satty`、`wl-copy`、`xdg-user-dir`、`cliphist`、`wtype`、`notify-send`、`ffmpeg`、`hyprlock`、`hypridle`、`loginctl`、`busctl`、`iwctl` 和 `bluetoothctl`，并检查 AI 提供商配置。它不检查表中的所有应用、服务状态或 API 连通性。
+- `make doctor` 当前检查 `Hyprland`、`hyprctl`、`qs`、`wl-paste`、`grim`、`slurp`、`satty`、`wl-copy`、`xdg-user-dir`、`cliphist`、`wtype`、`notify-send`、`ffmpeg`、`hyprlock`、`hypridle`、`loginctl`、`systemctl`、`busctl`、`iwctl` 和 `bluetoothctl`，并检查 AI 提供商配置。它不检查表中的所有应用、服务状态或 API 连通性。
 - `make verify` 校验 Hyprland 配置、Python、接口测试和主题；它不启动桌面，也不验证通知、音频等服务是否运行。
 - 添加或替换组件时，记录用途、实际调用方式、配置位置以及是否已实现；需要自动检查的依赖应同时更新 [doctor.py](../brain/src/ohmyhypr/doctor.py)。
 

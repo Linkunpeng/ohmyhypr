@@ -26,6 +26,7 @@
 | 临时终端 | 配置的终端、`hyprctl`、`jq` | 临时终端无法创建或切换 | [dropdown-terminal.sh](../scripts/dropdown-terminal.sh) |
 | 截图与标注 | `slurp`、`grim`、`satty`、`wl-copy`、`xdg-user-dir` | 选择、截图、编辑、复制或保存流程中相应步骤不可用；脚本使用 `/usr/bin/` 绝对路径，单纯存在于其他 PATH 目录不足以保证可用 | [screenshot.sh](../scripts/screenshot.sh) |
 | 锁屏与空闲 | `hyprlock`；自动锁屏另需 `hypridle`、`loginctl` 和 logind | 手动锁屏或自动锁屏对应能力不可用；Hyprlock 还需要系统 PAM 配置。锁屏字体为 Noto Sans CJK SC | [lockscreen.py](../brain/src/ohmyhypr/lockscreen.py) |
+| 电源菜单 | `systemctl`、systemd-logind 和当前会话的电源操作权限 | 关机或重启请求失败时在菜单中显示错误 | [PowerMenu.qml](../shell/power/PowerMenu.qml) |
 | 壁纸取色 | `ffmpeg`，支持读取所选图片格式 | 更换图片并提取配色失败；应用主题时提取失败会回退到主题配色 | [palette.py](../brain/src/ohmyhypr/palette.py)、[theme.py](../brain/src/ohmyhypr/theme.py) |
 | 剪贴板与历史 | `wl-paste`；历史记录另需 `cliphist` | 上下文无法读取剪贴板，或历史守护进程无法工作 | [context.py](../brain/src/ohmyhypr/context.py)、[autostart.lua](../hypr/lua/omh/autostart.lua) |
 | Wi-Fi 菜单 | 系统 D-Bus、`busctl`、iwd 服务与兼容网卡；需要交互认证时还需 `iwctl` 和终端 | 服务或设备不可用时菜单显示不可用；首次认证依赖终端 | [connectivity.py](../brain/src/ohmyhypr/connectivity.py)、[Connectivity.qml](../shell/services/Connectivity.qml) |
@@ -65,6 +66,7 @@ bar 网络菜单 → bin/omh connectivity → busctl → 系统 D-Bus → iwd / 
                                       → 终端 → iwctl / bluetoothctl（交互认证）
 截图快捷键 → screenshot.sh → slurp → grim → satty → wl-copy / 截图文件
 空闲锁屏 → bin/omh idle → hypridle → loginctl / logind → bin/omh lock → hyprlock / PAM
+电源菜单 → 确认 → systemctl poweroff / reboot → systemd-logind
 壁纸和主题 → bin/omh → ffmpeg（图片取色）→ theme.json / theme.lua → Quickshell / Hyprland
 AI 问答 → bin/omh ask → 配置的 HTTP API → 模型服务
 ```

@@ -14,9 +14,11 @@ return function(s)
 	hl.bind(M .. " + F", hl.dsp.window.fullscreen(), { description = "[group:窗口] 切换全屏" })
 	hl.bind(M .. " + SHIFT + F", hl.dsp.window.fullscreen({ mode = 1 }), { description = "[group:窗口] 切换最大化" })
 	hl.bind(M .. " + T", hl.dsp.window.float({ action = "toggle" }), { description = "[group:窗口] 切换窗口浮动" })
-	hl.bind(M .. " + P", hl.dsp.window.pseudo(), { description = "[group:窗口] 切换伪平铺" })
+	local pseudo_bind = M:upper() == "ALT" and "ALT + SHIFT + P" or M .. " + P"
+	hl.bind(pseudo_bind, hl.dsp.window.pseudo(), { description = "[group:窗口] 切换伪平铺" })
 	hl.bind("CTRL + ALT + Delete", hl.dsp.exit(), { description = "[group:桌面] 退出 Hyprland" })
 	hl.bind("ALT + L", hl.dsp.exec_cmd(string.format("%q lock", s.omh)), { description = "[group:桌面] 锁屏" })
+	hl.bind("ALT + P", hl.dsp.global("ohmyhypr:power-menu"), { description = "[group:桌面] 电源菜单（关机 / 重启）" })
 
 	local dirs = { H = "left", J = "down", K = "up", L = "right", left = "left", down = "down", up = "up", right = "right" }
 	for key, dir in pairs(dirs) do
