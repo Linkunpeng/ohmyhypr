@@ -78,7 +78,7 @@ AI 配置：复制 [config/ohmyhypr.example.toml](config/ohmyhypr.example.toml) 
 - [架构](docs/architecture.md)：分层、约定、数据流
 - [Roadmap](docs/roadmap.md)：M0–M5
 - [主题](docs/themes.md)：字段说明、切换流程
-- [壁纸、配色与锁屏](docs/appearance.md)：更换壁纸、独立配色和空闲锁屏
+- [壁纸、配色、锁屏与状态栏](docs/appearance.md)：更换壁纸、独立配色、手动锁屏和 AI 额度
 
 正式启用（接管 `~/.config/hypr`，自动备份，可回滚）：`scripts/switch.sh enable`，撤销用 `scripts/switch.sh disable`。
 

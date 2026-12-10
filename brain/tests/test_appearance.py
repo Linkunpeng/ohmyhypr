@@ -1,4 +1,4 @@
-"""Wallpaper, color, and lock policy tests without touching the live session."""
+"""Wallpaper, color, and manual lock tests without touching the live session."""
 
 import json
 import shutil
@@ -146,22 +146,6 @@ class AppearanceTests(unittest.TestCase):
             result = theme.apply("test-theme")
         self.assertIn("theme colors", result["warning"])
         self.assertEqual(json.loads(paths.PALETTE_JSON.read_text())["source"], "theme")
-
-
-class LockTests(unittest.TestCase):
-    def test_idle_policy_and_disable(self):
-        cfg = lockscreen.idle_config({"lock": {"timeout_seconds": 300, "before_sleep": True}})
-        self.assertIn("timeout = 300", cfg)
-        self.assertIn("before_sleep_cmd = loginctl lock-session", cfg)
-        self.assertIn("inhibit_sleep = 3", cfg)
-        cfg = lockscreen.idle_config({"lock": {"timeout_seconds": 0, "before_sleep": False}})
-        self.assertIn("on-timeout = true", cfg)
-        self.assertNotIn("on-timeout = loginctl lock-session", cfg)
-        self.assertNotIn("before_sleep_cmd", cfg)
-
-    def test_invalid_timeout_rejected(self):
-        with self.assertRaises(lockscreen.LockError):
-            lockscreen.idle_config({"lock": {"timeout_seconds": -1}})
 
 
 if __name__ == "__main__":

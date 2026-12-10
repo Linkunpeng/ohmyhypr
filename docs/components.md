@@ -24,10 +24,11 @@
 | 浏览器 | Chromium（`chromium`） | `Super+B`；不设置系统默认浏览器 | [settings.lua](../hypr/lua/omh/settings.lua)：`browser` |
 | 应用启动器 | Rofi（`rofi -show drun`） | `Super+D`；与 `Super+Space` 的 Omnibox 是两个独立入口 | [settings.lua](../hypr/lua/omh/settings.lua)：`launcher` |
 | 通知服务 | Quickshell | 状态栏中间的铃铛显示数量，点击打开通知历史，右键清空；新通知在铃铛旁短暂显示预览 | [NotificationStore.qml](../shell/services/NotificationStore.qml)、[NotificationCenter.qml](../shell/notifications/NotificationCenter.qml) |
+| AI 额度 | `cx`、`agyp`、`dsh` | 点击状态栏中间的「AI 额度」查询 Codex、Gemini / AGY 和 DSH；额外命令可在 `[quota.commands]` 中配置 | [AiQuota.qml](../shell/bar/AiQuota.qml)、[quota.py](../brain/src/ohmyhypr/quota.py) |
 | Wi-Fi | iwd、`busctl`、`iwctl` | 状态栏网速模块显示连接类型和信号；左键可开关、扫描和连接网络 | [connectivity.py](../brain/src/ohmyhypr/connectivity.py) |
 | 蓝牙 | BlueZ、`busctl`、`bluetoothctl` | 右键状态栏网速模块可开关、扫描和管理设备 | [connectivity.py](../brain/src/ohmyhypr/connectivity.py) |
 | 发送通知 | `notify-send` | Shell 用它发送通知，由通知服务显示 | [Omh.qml](../shell/services/Omh.qml) |
-| 锁屏与空闲管理 | hyprlock、hypridle、`loginctl` | `Alt+L` 锁屏；非嵌套会话按配置空闲或睡眠前锁屏 | [lockscreen.py](../brain/src/ohmyhypr/lockscreen.py)、[配置示例](../config/ohmyhypr.example.toml) |
+| 手动锁屏 | `hyprlock` | `Alt+L` 锁屏 | [lockscreen.py](../brain/src/ohmyhypr/lockscreen.py) |
 | 电源菜单 | Quickshell、`systemctl` | `Alt+P` 打开，确认后关机或重启；嵌套会话中仅预览菜单 | [binds.lua](../hypr/lua/omh/binds.lua)、[PowerMenu.qml](../shell/power/PowerMenu.qml) |
 | 壁纸与取色 | Quickshell、`ffmpeg` | `Super+Shift+W` 选择壁纸；生成的配色同步到 Quickshell 和 Hyprland | [appearance.md](appearance.md)、[palette.py](../brain/src/ohmyhypr/palette.py) |
 | 输入法 | Fcitx5（`fcitx5`） | 非嵌套会话启动，设置 `XMODIFIERS` | [autostart.lua](../hypr/lua/omh/autostart.lua)、[env.lua](../hypr/lua/omh/env.lua) |
@@ -41,7 +42,7 @@
 通知历史最多保留 50 条，存于内存中，Shell 重载或退出后可能清空；嵌套开发会话不会接管系统通知。
 
 终端、文件管理器、浏览器和启动器可通过 gitignored 的 `hypr/lua/omh/local.lua` 覆盖；
-模板见 [local.example.lua](../hypr/lua/omh/local.example.lua)。空闲锁屏策略由 `config.toml` 的 `[lock]` 配置；其余服务目前在对应模块中直接指定。
+模板见 [local.example.lua](../hypr/lua/omh/local.example.lua)。其余服务目前在对应模块中直接指定。
 `make dev` 是嵌套会话，会跳过表中的会话级守护进程自启动。
 
 ## 可选接口与规划组件
@@ -54,7 +55,7 @@
 
 ## 检查与维护
 
-- `make doctor` 当前检查 `Hyprland`、`hyprctl`、`qs`、`wl-paste`、`grim`、`slurp`、`satty`、`wl-copy`、`xdg-user-dir`、`cliphist`、`wtype`、`notify-send`、`ffmpeg`、`hyprlock`、`hypridle`、`loginctl`、`systemctl`、`busctl`、`iwctl` 和 `bluetoothctl`，并检查 AI 提供商配置。它不检查表中的所有应用、服务状态或 API 连通性。
+- `make doctor` 当前检查 `Hyprland`、`hyprctl`、`qs`、`wl-paste`、`grim`、`slurp`、`satty`、`wl-copy`、`xdg-user-dir`、`cliphist`、`wtype`、`notify-send`、`ffmpeg`、`hyprlock`、`cx`、`agyp`、`dsh`、`systemctl`、`busctl`、`iwctl` 和 `bluetoothctl`，并检查 AI 提供商配置。它不检查表中的所有应用、服务状态或 API 连通性。
 - `make verify` 校验 Hyprland 配置、Python、接口测试和主题；它不启动桌面，也不验证通知、音频等服务是否运行。
 - 添加或替换组件时，记录用途、实际调用方式、配置位置以及是否已实现；需要自动检查的依赖应同时更新 [doctor.py](../brain/src/ohmyhypr/doctor.py)。
 

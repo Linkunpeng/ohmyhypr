@@ -29,7 +29,6 @@ Singleton {
     readonly property color mauve: "#8839ef"
     readonly property color sky: "#04a5e5"
     readonly property color teal: "#179299"
-    readonly property color neon: "#39ff14"
     readonly property color red: "#ff0000"
     readonly property color tooltip: "#1e1e2e"
 

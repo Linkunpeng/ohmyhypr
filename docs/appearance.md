@@ -53,20 +53,11 @@ JSON 需要 `bg`、`surface`、`fg`、`muted`、`accent`、`accent_alt`、`urgen
 ## 锁屏
 
 - `Alt+L` 或 `bin/omh lock` 使用 Hyprlock 锁屏。
-- 正常会话中的 hypridle 默认在空闲 600 秒后请求锁屏，并在系统睡眠前请求锁屏；嵌套开发会话不会启动 hypridle。
+- 空闲和系统睡眠前的自动锁屏已关闭。
 - 锁屏使用当前桌面的模糊截图作为背景，与原有锁屏样式一致。解锁使用系统的 Hyprlock/PAM 配置。
 
-在 `~/.config/ohmyhypr/config.toml` 中调整：
-
-```toml
-[lock]
-timeout_seconds = 600  # 0 表示不因空闲自动锁屏
-before_sleep = true    # 睡眠前锁屏；false 关闭此项
-```
-
-依赖 `hyprlock`、`hypridle` 和 `loginctl`。配置在 hypridle 启动时读取；修改空闲策略后，
-需在合适的时机重新启动 hypridle 或重新登录。项目生成的锁屏与空闲配置
-保存在 `$XDG_STATE_HOME/ohmyhypr/`，不修改 `~/.config/hypr`。
+手动锁屏依赖 `hyprlock`。生成的锁屏配置位于 `$XDG_STATE_HOME/ohmyhypr/hyprlock.conf`。
+升级前已启动的项目 `hypridle` 进程会持续运行，直至停止该进程或重新登录。
 
 ## 状态栏
 
@@ -78,13 +69,14 @@ waybar 中取自 wallust 的两种颜色改为跟随主题：描边用 `accent`�
 | 位置 | 模块（悬停展开的抽屉在括号内） |
 |---|---|
 | 左 | 工作区、cava 频谱、MPRIS 媒体（左键上一首 / 中键播放暂停 / 右键下一首）、本显示器最近的窗口标题 |
-| 中 | 通知数量与新通知预览、时钟、防休眠 |
+| 中 | 通知数量与新通知预览、时钟、AI 额度 |
 | 右 | 托盘、网速、CPU 温度（CPU、内存、磁盘）、音量（麦克风）、GPU 利用率和显存占用率 |
 
 - 工作区：每个显示器固定显示 5 个（第 n 个显示器为 5n+1…5n+5），加上所有显示器上已有的工作区；
   高亮的是当前焦点工作区。窗口图标按 waybar 的 window-rewrite 表匹配，
   见 [windowicons.js](../shell/bar/windowicons.js)。
 - 时钟：左键切换长日期，悬停显示全年日历。
+- AI 额度：点击时钟右侧的星芒仪表图标，查询订阅剩余额度与重置时间，或查看 DSH 钱包余额。查询失败的工具会被隐藏。
 - 网速：左键打开 Wi-Fi 菜单，右键打开蓝牙菜单。Wi-Fi 菜单使用 iwd，蓝牙菜单使用 BlueZ；
   首次连接需要凭据的网络或配对设备会打开 Kitty 终端完成交互。
 - 音量：左键静音，滚轮调节，右键打开 pavucontrol。
@@ -92,3 +84,25 @@ waybar 中取自 wallust 的两种颜色改为跟随主题：描边用 `accent`�
 
 托盘支持左键激活、右键菜单、中键和滚轮；只有支持系统托盘协议的应用才会显示。
 状态栏启动时会尝试恢复仍在运行、但因托盘服务切换而丢失的活动图标。
+
+### 扩展 AI 额度查询
+
+`bin/omh quota` 输出当前查询结果的 JSON。内置查询使用 `cx app-server`、
+`agyp usage --json` 以及 `dsh sdk` 的账户钱包服务。
+在 `~/.config/ohmyhypr/config.toml` 的 `[quota.commands]` 中可用参数数组新增工具，
+或以 `"Codex"`、`"Gemini / AGY"`、`"DSH"` 为键覆盖内置查询。
+
+```toml
+[quota.commands]
+"Other AI" = ["~/.local/bin/other-ai-quota", "--json"]
+```
+
+命令成功退出时，标准输出为 JSON 数组。每行需要 `label`，以及 `remaining`
+（0 到 100 的剩余百分比）或 `value`（如余额）。`resetAt` 为可选的 Unix 时间戳，单位为秒。
+
+```json
+[
+  {"label": "每周", "remaining": 65, "resetAt": 1796895627},
+  {"label": "钱包余额", "value": "10 CNY"}
+]
+```

@@ -20,7 +20,6 @@ THEME_JSON = STATE / "theme.json"
 THEME_LUA = STATE / "theme.lua"
 PALETTE_JSON = STATE / "palette.json"
 LOCK_CONFIG = STATE / "hyprlock.conf"
-IDLE_CONFIG = STATE / "hypridle.conf"
 
 
 def search(kind: str, name: str, filename: str) -> Path | None:

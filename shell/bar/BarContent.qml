@@ -33,12 +33,7 @@ Item {
         Separator {}
         Clock {}
         Separator {}
-        Module {
-            text: Omh.idleInhibited ? " " : " "
-            color: Omh.idleInhibited ? BarStyle.neon : BarStyle.teal
-            tooltip: Omh.idleInhibited ? "Idle_inhibitor active" : "Idle_inhibitor not active"
-            onClicked: Omh.idleInhibited = !Omh.idleInhibited
-        }
+        AiQuota {}
     }
 
     BarSegment {

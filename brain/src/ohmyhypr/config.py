@@ -13,7 +13,6 @@ DEFAULTS: dict[str, Any] = {
     "ai": {"default_provider": "openai", "include_context": False},
     "providers": {},
     "wallpaper": {"directory": "~/Pictures/wallpapers"},
-    "lock": {"timeout_seconds": 600, "before_sleep": True},
 }
 
 

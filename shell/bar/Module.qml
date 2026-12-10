@@ -1,10 +1,11 @@
 import QtQuick
 import "../services"
 
-// One waybar module: bold Nerd Font label with 6px side padding; empty text hides it.
+// One waybar module with a label or an icon and shared pointer handling.
 Item {
     id: root
     property string text
+    property Component icon
     property color color: BarStyle.text
     property int textFormat: Text.PlainText
     property int padding: BarStyle.padding
@@ -15,8 +16,10 @@ Item {
     signal clicked(int button)
     signal scrolled(int steps)         // +1 up, -1 down
 
-    visible: text !== ""
-    implicitWidth: Math.max(label.implicitWidth, chars > 0 ? metrics.advanceWidth : 0) + padding * 2
+    visible: icon !== null || text !== ""
+    implicitWidth: (icon ? glyph.implicitWidth
+                         : Math.max(label.implicitWidth, chars > 0 ? metrics.advanceWidth : 0))
+        + padding * 2
     implicitHeight: BarStyle.moduleHeight
 
     TextMetrics {
@@ -28,12 +31,19 @@ Item {
     Text {
         id: label
         anchors.centerIn: parent
+        visible: !root.icon
         text: root.text
         textFormat: root.textFormat
         color: root.color
         font.family: BarStyle.font
         font.pixelSize: BarStyle.fontSize
         font.bold: true
+    }
+
+    Loader {
+        id: glyph
+        anchors.centerIn: parent
+        sourceComponent: root.icon
     }
 
     MouseArea {

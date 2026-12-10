@@ -7,7 +7,20 @@ import json
 import sys
 from pathlib import Path
 
-from . import config, connectivity, context, doctor, lockscreen, metrics, palette, providers, theme, tray, wallpaper
+from . import (
+    config,
+    connectivity,
+    context,
+    doctor,
+    lockscreen,
+    metrics,
+    palette,
+    providers,
+    quota,
+    theme,
+    tray,
+    wallpaper,
+)
 
 SYSTEM_PROMPT = """You are the assistant built into the user's Hyprland desktop (ohmyhypr).
 Answer concisely in the user's language. Markdown is rendered.
@@ -121,7 +134,7 @@ def main(argv: list[str] | None = None) -> int:
     pal.add_parser("apply", help="apply a palette JSON file").add_argument("path")
 
     sub.add_parser("lock", help="lock the session with hyprlock")
-    sub.add_parser("idle", help="run hypridle using the configured lock policy")
+    sub.add_parser("quota", help="show AI subscription quotas as JSON")
 
     sub.add_parser("metrics", help="local CPU, memory, disk, temperature and network counters").add_argument("--watch", action="store_true")
     sub.add_parser("tray", help="recover active system tray items after the watcher starts")
@@ -139,6 +152,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.cmd == "metrics":
         return metrics.run(args.watch)
+    if args.cmd == "quota":
+        print(json.dumps(quota.snapshot(cfg), ensure_ascii=False))
+        return 0
     if args.cmd == "tray":
         tray.recover()
         return 0
@@ -184,10 +200,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.cmd == "lock":
             lockscreen.lock()
             return 0
-        if args.cmd == "idle":
-            lockscreen.idle(cfg)
-            return 0
-    except (wallpaper.WallpaperError, palette.PaletteError, theme.ThemeError, lockscreen.LockError, OSError) as e:
+    except (wallpaper.WallpaperError, palette.PaletteError, theme.ThemeError, OSError) as e:
         print(f"omh: {e}", file=sys.stderr)
         return 1
     return 1

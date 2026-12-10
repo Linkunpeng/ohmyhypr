@@ -27,9 +27,10 @@ timeout = 120
 # base_url = "http://127.0.0.1:1234/v1"
 # model = "my-model"
 
-[lock]
-timeout_seconds = 600  # 0 disables idle locking
-before_sleep = true    # lock before suspend via hypridle and logind
-
 [wallpaper]
 directory = "~/Pictures/wallpapers"  # recursively listed in the wallpaper picker
+
+# Optional commands that print a JSON array of quota rows to stdout.
+# Use the name "Codex", "Gemini / AGY", or "DSH" to override a built-in query.
+# [quota.commands]
+# "Other AI" = ["~/.local/bin/other-ai-quota", "--json"]

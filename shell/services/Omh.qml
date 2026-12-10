@@ -14,7 +14,6 @@ Singleton {
     property bool wallpaperPickerOpen: false
     property bool barHidden: false
     property bool shortcutGuideOpen: false
-    property bool idleInhibited: false
     property string wallpaperTargetScreen: ""
 
     function toggleWallpaperPicker(): void {

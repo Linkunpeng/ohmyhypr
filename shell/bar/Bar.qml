@@ -27,11 +27,6 @@ PanelWindow {
         Region { item: content.rightBox }
     }
 
-    IdleInhibitor {
-        window: bar
-        enabled: Omh.idleInhibited
-    }
-
     BarContent {
         id: content
         anchors.fill: parent
