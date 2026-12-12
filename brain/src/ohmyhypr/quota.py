@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
+import re
 import select
 import signal
+import stat
 import subprocess
 import tempfile
 import time
@@ -13,6 +16,8 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager, suppress
 from datetime import datetime
 from pathlib import Path
+
+from . import paths
 
 TIMEOUT = 10
 WINDOWS = {"5h": "5 小时", "weekly": "每周"}
@@ -45,7 +50,7 @@ def _messages(process):
     pending = b""
     while time.monotonic() < deadline:
         if not select.select([fd], [], [], max(0, deadline - time.monotonic()))[0]:
-            return
+            raise subprocess.TimeoutExpired("provider", TIMEOUT)
         chunk = os.read(fd, 65536)
         if not chunk:
             return
@@ -69,7 +74,9 @@ def _send(process, *messages):
 def _json_command(command, env):
     with _process(command, env) as process:
         output, _ = process.communicate(timeout=TIMEOUT)
-        return json.loads(output) if process.returncode == 0 else None
+        if process.returncode:
+            raise ProviderError("command_failed")
+        return json.loads(output)
 
 
 def _object(value):
@@ -145,6 +152,94 @@ def _agy(env):
     return rows
 
 
+def save_deepseek_key(key):
+    if not re.fullmatch(r"[!-~]{1,512}", key):
+        raise ProviderError("invalid_key")
+    paths.CONFIG.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=paths.CONFIG) as folder:
+        temporary = Path(folder) / "key"
+        temporary.write_text(key + "\n")
+        temporary.chmod(0o600)
+        temporary.replace(paths.CONFIG / "deepseek.key")
+
+
+def key_files(cfg):
+    yield paths.CONFIG / "deepseek.key"
+    if _object(cfg.get("quota")).get("use_dsh_key") is True:
+        home = os.environ.get("DSH_HOME") or Path.home() / ".dsh"
+        yield Path(home).expanduser() / ".credentials.yaml"
+
+
+def _read_key(path):
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, encoding="utf-8") as stream:
+        info = os.fstat(fd)
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
+                or info.st_mode & 0o077):
+            raise ProviderError("insecure_key_file")
+        if path.name == "deepseek.key":
+            return stream.read(1024).strip()
+
+        # Accept only the literal refs mapping written by DSH. No record decoding.
+        in_refs = False
+        for line in stream:
+            if not line.strip() or line.lstrip().startswith("#"):
+                continue
+            if not line[0].isspace():
+                in_refs = line.strip() == "refs:"
+            elif in_refs:
+                match = re.fullmatch(
+                    r"""  DEEPSEEK_API_KEY: +(["']?)(sk-[A-Za-z0-9_-]{16,509})\1""",
+                    line.rstrip(),
+                )
+                if match:
+                    return match[2]
+        raise ProviderError("not_configured")
+
+
+def _deepseek(key, cfg=None):
+    if not key:
+        for path in key_files(cfg or {}):
+            try:
+                key = _read_key(path)
+                break
+            except FileNotFoundError:
+                continue
+        else:
+            raise ProviderError("not_configured")
+    if not re.fullmatch(r"[!-~]{1,512}", key):
+        raise ProviderError("invalid_key")
+
+    # Use the official host only. Never follow redirects with the bearer token.
+    client = http.client.HTTPSConnection("api.deepseek.com", timeout=TIMEOUT)
+    try:
+        client.request("GET", "/user/balance", headers={"Authorization": f"Bearer {key}"})
+        response = client.getresponse()
+        if response.status in (401, 403):
+            raise ProviderError("auth_failed")
+        if response.status != 200:
+            raise ProviderError(f"http_{response.status}")
+        result = json.loads(response.read(65536))
+    except TimeoutError:
+        raise ProviderError("timeout") from None
+    except http.client.HTTPException:
+        raise ProviderError("invalid_response") from None
+    finally:
+        client.close()
+
+    rows = []
+    for wallet in _objects(_object(result).get("balance_infos")):
+        currency = wallet.get("currency")
+        if currency not in ("CNY", "USD"):
+            continue
+        for field, label in (("total_balance", "可用余额"), ("topped_up_balance", "充值余额"),
+                             ("granted_balance", "赠金余额")):
+            value = wallet.get(field)
+            if isinstance(value, str) and re.fullmatch(r"-?[0-9]+(?:[.][0-9]+)?", value):
+                rows.append({"label": label, "value": f"{value} {currency}"})
+    return rows
+
+
 def _dsh(env):
     # The SDK profile loads the same wallet service used by the DSH account screen.
     plugin = Path(__file__).with_name("dsh_quota.mjs").as_uri()
@@ -153,9 +248,13 @@ def _dsh(env):
         patch.write_text(json.dumps([{"insert": [{"id": "ohmyhypr-quota", "name": plugin}]}]))
         with _process(["dsh", "sdk", "--patch", str(patch)], env) as process:
             reply = next((msg for msg in _messages(process) if "ohmyhyprDshBalance" in msg), {})
+    if not reply:
+        raise ProviderError("no_reply")
+    if reply["ohmyhyprDshBalance"] is None:
+        raise ProviderError("wallet_unavailable")
     balance = _object(reply.get("ohmyhyprDshBalance"))
     if balance.get("status") != "ready":
-        return []
+        raise ProviderError("wallet_not_ready")
     rows = []
     for key, label in (("value", "钱包余额"), ("bonusWallets", "赠余额度")):
         for wallet in _objects(balance.get(key)):
@@ -185,12 +284,20 @@ def _rows(data):
     return result
 
 
-def snapshot(cfg):
+class ProviderError(Exception):
+    pass
+
+
+def snapshot(cfg, *, diagnose=False):
     env = os.environ.copy()
     # A compositor launched by a display manager may omit user-installed CLIs.
     env["PATH"] = os.pathsep.join([*os.get_exec_path(env), str(Path.home() / ".local/bin")])
     commands = _object(_object(cfg.get("quota")).get("commands"))
-    providers = {"Codex": _codex, "Gemini / AGY": _agy, "DSH": _dsh} | commands
+    key = env.pop("DEEPSEEK_API_KEY", "").strip()
+    providers = {
+        "Codex": _codex, "Gemini / AGY": _agy, "DSH": _dsh,
+        "DeepSeek": lambda _: _deepseek(key, cfg),
+    } | commands
 
     def query(provider):
         name, reader = provider
@@ -202,11 +309,22 @@ def snapshot(cfg):
             ):
                 data = _json_command([os.path.expanduser(reader[0]), *reader[1:]], env)
             else:
-                return None
-        except (OSError, ValueError, subprocess.TimeoutExpired):
-            return None
-        rows = _rows(data)
-        return {"name": name, "rows": rows} if rows else None
+                raise ProviderError("invalid_command")
+            rows = _rows(data)
+            status = "ok" if rows else "empty"
+        except ProviderError as exc:
+            status = str(exc)
+        except FileNotFoundError:
+            status = "missing"
+        except subprocess.TimeoutExpired:
+            status = "timeout"
+        except ValueError:
+            status = "invalid_data"
+        except OSError:
+            status = "io_error"
+        if diagnose:
+            return {"name": name, "status": status}
+        return {"name": name, "rows": rows} if status == "ok" else None
 
     with ThreadPoolExecutor(max_workers=8) as pool:
         return [result for result in pool.map(query, providers.items()) if result]

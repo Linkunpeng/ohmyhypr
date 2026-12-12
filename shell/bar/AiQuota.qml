@@ -4,11 +4,39 @@ import QtQuick.Layouts
 import QtQuick.Shapes
 import Quickshell
 import Quickshell.Io
+import Quickshell.Wayland
+import "../components"
 import "../services"
+import "../services/Navigation.js" as Nav
 
 Module {
     id: root
+    required property ShellScreen hostScreen
+    property real anchorX: 0
+    readonly property bool opened: Omh.quotaScreen !== "" && Omh.quotaScreen === hostScreen.name
+    Connections {
+        target: NotificationStore
+        function onCenterOpenChanged(): void {
+            if (NotificationStore.centerOpen) Omh.quotaScreen = "";
+        }
+    }
+    Connections {
+        target: Connectivity
+        function onOpenMenuChanged(): void {
+            if (Connectivity.openMenu) Omh.quotaScreen = "";
+        }
+    }
+    Component.onDestruction: if (opened) Omh.quotaScreen = ""
+
     property var providers: []
+    property double updated: 0
+    property bool failed: false
+    function refresh(force: bool): void {
+        if (query.running) return;
+        query.command = [Omh.omh, "quota", "--timestamp", ...(force ? ["--refresh"] : [])];
+        failed = false;
+        query.running = true;
+    }
     tooltip: panel.visible ? "" : qsTr("AI 额度")
     Accessible.name: qsTr("AI 额度")
     Accessible.role: Accessible.Button
@@ -25,7 +53,7 @@ Module {
             radius: 8
             color: Theme.withAlpha(Theme.accent, 0.17)
             opacity: root.hovered || panel.visible ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: 120 } }
+            Behavior on opacity { NumberAnimation { duration: Theme.duration(120) } }
         }
 
         Shape {
@@ -65,56 +93,84 @@ Module {
     onClicked: button => {
         if (button !== Qt.LeftButton) return;
         if (panel.visible) {
-            panel.visible = false;
+            Omh.quotaScreen = "";
             return;
         }
-        root.providers = [];
-        panel.visible = true;
-        query.running = true;
+        NotificationStore.centerOpen = false;
+        Connectivity.openMenu = "";
+        anchorX = root.mapToItem(null, root.width / 2, 0).x;
+        Omh.quotaScreen = hostScreen.name;
+        if (Date.now() - updated >= 120000 || failed) refresh(failed);
     }
 
     Process {
         id: query
-        command: [Omh.omh, "quota"]
         stdout: StdioCollector { id: output }
         onExited: (code, status) => {
             if (code === 0 && status === 0) {
                 try {
                     const data = JSON.parse(output.text);
-                    if (Array.isArray(data)) root.providers = data;
+                    if (Array.isArray(data.providers) && data.providers.length) {
+                        root.providers = data.providers;
+                        root.updated = data.updated * 1000;
+                        return;
+                    }
                 } catch (_) {}
             }
-            if (!root.providers.length) panel.visible = false;
+            root.failed = true;
         }
     }
 
-    PopupWindow {
-        id: panel
-        anchor.item: root
-        anchor.edges: Theme.barBottom ? Edges.Top : Edges.Bottom
-        anchor.gravity: Theme.barBottom ? Edges.Top : Edges.Bottom
-        anchor.margins.top: Theme.barBottom ? 0 : 6
-        anchor.margins.bottom: Theme.barBottom ? 6 : 0
-        implicitWidth: Math.min(380, screen ? screen.width - 24 : 380)
-        implicitHeight: Math.min(results.implicitHeight + 28, screen ? screen.height - 90 : 520, 520)
+    PanelWindow {
+        screen: root.hostScreen
+        visible: Omh.quotaScreen !== ""
+        anchors { top: true; bottom: true; left: true; right: true }
+        exclusionMode: ExclusionMode.Ignore
         color: "transparent"
-        visible: false
-        grabFocus: true
+        WlrLayershell.namespace: "omh-quota-dismiss"
+        WlrLayershell.layer: WlrLayer.Top
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+        MouseArea { anchors.fill: parent; onClicked: Omh.quotaScreen = "" }
+    }
+
+    PanelWindow {
+        id: panel
+        screen: root.hostScreen
+        visible: root.opened
+        exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.namespace: "omh-quota"
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+        anchors { top: !Theme.barBottom; bottom: Theme.barBottom; left: true }
+        readonly property int barOffset: BarStyle.marginTop + BarStyle.boxHeight + 6
+        margins {
+            top: Theme.barBottom ? 0 : panel.barOffset
+            bottom: Theme.barBottom ? panel.barOffset : 0
+            left: Math.max(0, Math.min(root.hostScreen.width - panel.implicitWidth,
+                Math.round(root.anchorX - panel.implicitWidth / 2)))
+        }
+        implicitWidth: Math.min(380, screen ? screen.width - 24 : 380)
+        implicitHeight: Math.min(results.implicitHeight + card.headerHeight + Theme.sectionGap + 2 * Theme.panelPadding, screen ? screen.height - 90 : 520, 520)
+        color: "transparent"
         onVisibleChanged: if (visible) card.forceActiveFocus()
 
-        Rectangle {
+        PanelFrame {
             id: card
             anchors.fill: parent
-            radius: 12
-            color: Theme.bgSolid
-            border.width: 1
+            design: Theme
+            title: qsTr("AI 额度")
             border.color: BarStyle.border
-            focus: true
-            Keys.onEscapePressed: panel.visible = false
-
+            onDismissed: Omh.quotaScreen = ""
+            Keys.onPressed: event => {
+                if (event.key === Qt.Key_R && event.modifiers === Qt.NoModifier) {
+                    root.refresh(true);
+                    event.accepted = true;
+                } else Nav.scroll(quotaView, event);
+            }
             Flickable {
-                anchors.fill: parent
-                anchors.margins: 14
+                id: quotaView
+                Layout.fillWidth: true
+                Layout.fillHeight: true
                 contentWidth: width
                 contentHeight: results.implicitHeight
                 clip: true
@@ -123,14 +179,16 @@ Module {
                 ColumnLayout {
                     id: results
                     width: parent.width
-                    spacing: 12
+                    spacing: Theme.sectionGap
 
-                    Text {
-                        visible: !root.providers.length
-                        text: "正在查询额度…"
-                        color: Theme.muted
-                        font.family: Theme.font
-                        font.pixelSize: 13
+                    PanelStatus {
+                        design: Theme
+                        Layout.fillWidth: true
+                        loading: query.running
+                        loadingText: "正在刷新…"
+                        errorText: !root.failed ? "" : root.providers.length
+                            ? "刷新失败，显示上次结果 · R 重试" : "暂无额度数据 · R 重试"
+                        detail: Qt.formatTime(new Date(root.updated), "HH:mm:ss") + " 更新 · R 刷新"
                     }
 
                     Repeater {
@@ -139,7 +197,7 @@ Module {
                             id: provider
                             required property var modelData
                             Layout.fillWidth: true
-                            spacing: 6
+                            spacing: Theme.itemGap
 
                             Text {
                                 Layout.fillWidth: true

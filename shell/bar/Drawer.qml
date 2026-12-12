@@ -28,7 +28,7 @@ Item {
             width: root.open ? drawerRow.implicitWidth : 0
             height: BarStyle.moduleHeight
             clip: true
-            Behavior on width { NumberAnimation { duration: 500; easing.type: Easing.OutCubic } }
+            Behavior on width { NumberAnimation { duration: Theme.duration(500); easing.type: Easing.OutCubic } }
             Row {
                 id: drawerRow
                 x: root.leftToRight ? 0 : reveal.width - width

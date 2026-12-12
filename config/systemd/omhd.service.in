@@ -1,0 +1,12 @@
+[Unit]
+Description=ohmyhypr user quota cache
+
+[Service]
+Type=exec
+ExecStart="@ROOT@/bin/omh" daemon
+Restart=on-failure
+RestartSec=5
+UMask=0077
+
+[Install]
+WantedBy=default.target

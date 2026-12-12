@@ -134,8 +134,13 @@ def main(argv: list[str] | None = None) -> int:
     pal.add_parser("apply", help="apply a palette JSON file").add_argument("path")
 
     sub.add_parser("lock", help="lock the session with hyprlock")
-    sub.add_parser("quota", help="show AI subscription quotas as JSON")
+    sub.add_parser("daemon", help="run the optional omhd quota service")
+    quotas = sub.add_parser("quota", help="show AI subscription quotas as JSON")
 
+    quotas.add_argument("--set-deepseek-key", action="store_true", help="save a key from a hidden terminal prompt")
+    quotas.add_argument("--diagnose", action="store_true", help="only report provider status")
+    quotas.add_argument("--timestamp", action="store_true", help="include query time")
+    quotas.add_argument("--refresh", action="store_true", help="bypass service cache")
     sub.add_parser("metrics", help="local CPU, memory, disk, temperature and network counters").add_argument("--watch", action="store_true")
     sub.add_parser("tray", help="recover active system tray items after the watcher starts")
 
@@ -152,8 +157,30 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.cmd == "metrics":
         return metrics.run(args.watch)
-    if args.cmd == "quota":
-        print(json.dumps(quota.snapshot(cfg), ensure_ascii=False))
+    if args.cmd in ("quota", "daemon"):
+        from . import daemon
+
+        if args.cmd == "daemon":
+            daemon.main()
+            return 0
+        if args.set_deepseek_key:
+            import getpass
+
+            if not sys.stdin.isatty():
+                print("Use an interactive terminal to enter the API key.", file=sys.stderr)
+                return 2
+            try:
+                quota.save_deepseek_key(getpass.getpass("DeepSeek API key: ").strip())
+            except (OSError, quota.ProviderError):
+                print("Could not save DeepSeek key. Check key format and permissions.", file=sys.stderr)
+                return 1
+            print("DeepSeek key saved. Press R in the quota panel to refresh.")
+            return 0
+        if args.diagnose:
+            data = quota.snapshot(cfg, diagnose=True)
+        else:
+            data = daemon.read(cfg, args.refresh, timestamp=args.timestamp)
+        print(json.dumps(data, ensure_ascii=False))
         return 0
     if args.cmd == "tray":
         tray.recover()

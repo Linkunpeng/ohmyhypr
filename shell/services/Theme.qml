@@ -32,13 +32,26 @@ Singleton {
     property color accentAlt: palette.accent_alt ?? "#c6a0f6"
     property color urgent: palette.urgent ?? "#ed8796"
 
-    Behavior on bg { ColorAnimation { duration: 450 } }
-    Behavior on bgSolid { ColorAnimation { duration: 450 } }
-    Behavior on surface { ColorAnimation { duration: 450 } }
-    Behavior on fg { ColorAnimation { duration: 450 } }
-    Behavior on muted { ColorAnimation { duration: 450 } }
-    Behavior on accent { ColorAnimation { duration: 450 } }
-    Behavior on accentAlt { ColorAnimation { duration: 450 } }
+    Behavior on bg { ColorAnimation { duration: root.duration(450) } }
+    Behavior on bgSolid { ColorAnimation { duration: root.duration(450) } }
+    Behavior on surface { ColorAnimation { duration: root.duration(450) } }
+    Behavior on fg { ColorAnimation { duration: root.duration(450) } }
+    Behavior on muted { ColorAnimation { duration: root.duration(450) } }
+    Behavior on accent { ColorAnimation { duration: root.duration(450) } }
+    Behavior on accentAlt { ColorAnimation { duration: root.duration(450) } }
+
+    readonly property int panelPadding: data.spacing?.panel ?? 18
+    readonly property int sectionGap: data.spacing?.section ?? 12
+    readonly property int itemGap: data.spacing?.item ?? 8
+    function duration(ms: int): int {
+        if (root.data.effects?.animation === "none") return 0;
+        return Math.round(ms * (root.data.motion?.percent ?? 100) / 100);
+    }
+
+    readonly property int buttonHeight: data.controls?.height ?? 30
+    readonly property int buttonPadding: data.controls?.padding ?? 10
+    readonly property int buttonRadius: data.controls?.radius ?? 7
+    readonly property int controlDuration: root.duration(data.controls?.duration_ms ?? 150)
 
     readonly property int radius: shape.radius ?? 12
     readonly property bool barFloating: (shape.bar ?? "floating") === "floating"

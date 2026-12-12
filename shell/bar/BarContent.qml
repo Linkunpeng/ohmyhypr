@@ -33,7 +33,7 @@ Item {
         Separator {}
         Clock {}
         Separator {}
-        AiQuota {}
+        AiQuota { hostScreen: root.screen }
     }
 
     BarSegment {

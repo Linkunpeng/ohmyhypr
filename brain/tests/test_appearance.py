@@ -150,3 +150,32 @@ class AppearanceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ControlThemeTests(unittest.TestCase):
+    def test_defaults_overrides_and_bounds(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "theme.toml"
+            with patch.object(theme, "find", return_value=path):
+                path.write_text("[controls]\nduration_ms = 0\n")
+                controls = theme.resolve("demo")["controls"]
+                self.assertEqual(controls["height"], 30)
+                self.assertEqual(controls["duration_ms"], 0)
+                for value in ("height = 0", "padding = true", "radius = 30", "duration_ms = -1"):
+                    with self.subTest(value=value), self.assertRaises(theme.ThemeError):
+                        path.write_text("[controls]\n" + value)
+                        theme.resolve("demo")
+
+    def test_spacing_and_motion(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "theme.toml"
+            with patch.object(theme, "find", return_value=path):
+                path.write_text("[spacing]\nsection = 6\n[motion]\npercent = 0\n")
+                result = theme.resolve("demo")
+                self.assertEqual(result["spacing"], {"panel": 18, "section": 6, "item": 8})
+                self.assertEqual(result["motion"]["percent"], 0)
+                for value in ("spacing = 4", "spacing.panel = 60", "spacing.item = true",
+                              "motion.percent = -1", "motion.percent = 201"):
+                    with self.subTest(value=value), self.assertRaises(theme.ThemeError):
+                        path.write_text(value)
+                        theme.resolve("demo")

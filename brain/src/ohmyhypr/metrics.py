@@ -6,6 +6,8 @@ import os
 import time
 from pathlib import Path
 
+from . import nvidia
+
 
 def cpu_times(path: Path = Path('/proc/stat')) -> tuple[int, int] | None:
     try:
@@ -118,27 +120,43 @@ def gpu_usage(root: Path = Path('/sys/class/drm')) -> tuple[int | None, int | No
     return busy, vram
 
 
+def gpu_stats(monitor: nvidia.Monitor) -> dict:
+    sample = monitor.read()
+    if sample is not None:
+        return sample
+    amd = gpu_usage()
+    return {"gpu_name": "AMD" if amd else None,
+            "gpu": amd[0] if amd else None, "vram": amd[1] if amd else None}
+
+
 def run(watch: bool = False) -> int:
     previous = cpu_times()
     iface = default_interface()
     traffic, stamp = net_counters(iface), time.monotonic()
+    next_disk = 0.0
+    monitor = nvidia.Monitor()
     try:
         while True:
             time.sleep(1 if watch else 0.2)
             current = cpu_times()
             memory = memory_usage()
-            gpu = gpu_usage()
+            gpu = gpu_stats(monitor)
             now, current_iface = time.monotonic(), default_interface()
+            if now >= next_disk:
+                disk = disk_percent()
+                next_disk = now + 30
             counters = net_counters(current_iface)
             rates = net_rates(traffic, counters, now - stamp) if current_iface == iface else None
             net = {'iface': current_iface, 'wireless': (Path('/sys/class/net') / current_iface / 'wireless').exists(),
                    'up': rates[0] if rates else 0, 'down': rates[1] if rates else 0} if current_iface else None
             print(json.dumps({'cpu': cpu_percent(previous, current), 'memory': memory[0] if memory else None,
-                              'memory_gib': memory[1] if memory else None, 'disk': disk_percent(),
+                              'memory_gib': memory[1] if memory else None, 'disk': disk,
                               'temperature': cpu_temperature(), 'net': net,
-                              'gpu': gpu[0] if gpu else None, 'vram': gpu[1] if gpu else None}), flush=True)
+                              **gpu}), flush=True)
             previous, iface, traffic, stamp = current, current_iface, counters, now
             if not watch:
                 return 0
     except BrokenPipeError:
         return 0
+    finally:
+        monitor.close()

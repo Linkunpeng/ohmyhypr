@@ -41,11 +41,30 @@ def run(cfg: dict[str, Any]) -> int:
         failed += mark == FAIL
         print(f" {mark} {name:<12} {path or ('missing (required)' if required else 'missing')}")
 
+    for name in ("qmllint", "qmltestrunner"):
+        tool = shutil.which(name) or shutil.which("/usr/lib/qt6/bin/" + name)
+        print(f" {OK if tool else WARN} {name:<12} {tool or 'missing (make verify-qml)'}")
+
+    gtk_check = subprocess.run([
+        "/usr/bin/python3", "-c",
+        "import gi, cairo; gi.require_version('Gtk','3.0'); "
+        "gi.require_version('GtkLayerShell','0.1'); from gi.repository import GtkLayerShell",
+    ], capture_output=True, check=False) if shutil.which("/usr/bin/python3") else None
+    ready = gtk_check is not None and gtk_check.returncode == 0
+    print(f" {OK if ready else WARN} screenshot   GTK 3 / gtk-layer-shell / PyGObject / Pycairo")
+
     if shutil.which("Hyprland"):
         ver = subprocess.run(["Hyprland", "--version"], capture_output=True, text=True).stdout
         print(f"   {ver.splitlines()[0] if ver else '?'}")
 
-    from . import providers
+    from . import metrics, nvidia, providers
+
+    monitor = nvidia.Monitor()
+    try:
+        gpu = metrics.gpu_stats(monitor)
+        print(f" {OK if gpu['gpu_name'] else WARN} GPU          {gpu['gpu_name'] or 'unavailable'}")
+    finally:
+        monitor.close()
 
     try:
         name, provider = providers.resolve(cfg)

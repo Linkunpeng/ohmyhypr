@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import "../services"
+import "../services/Navigation.js" as Nav
 
 // One-click theme switching: cards with wallpaper and palette.
 // ←/→ to choose, Enter to apply, Esc to close.
@@ -65,8 +66,13 @@ PanelWindow {
         id: keys
         focus: true
         Keys.onEscapePressed: Omh.themePickerOpen = false
-        Keys.onLeftPressed: root.selected = (root.selected + root.themes.length - 1) % root.themes.length
-        Keys.onRightPressed: root.selected = (root.selected + 1) % root.themes.length
+        Keys.onPressed: event => {
+            const d = Nav.direction(event);
+            const n = root.themes.length;
+            if (!n || (d !== "left" && d !== "right")) return;
+            root.selected = (root.selected + n + (d === "left" ? -1 : 1)) % n;
+            event.accepted = true;
+        }
         Keys.onReturnPressed: root.apply(root.selected)
         Keys.onEnterPressed: root.apply(root.selected)
     }
@@ -106,7 +112,7 @@ PanelWindow {
                     border.color: chosen ? (pal.accent ?? "white") : Qt.rgba(1, 1, 1, 0.12)
                     scale: chosen ? 1.04 : 1
                     clip: true
-                    Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                    Behavior on scale { NumberAnimation { duration: Theme.duration(160); easing.type: Easing.OutCubic } }
 
                     // preview: wallpaper or gradient
                     Rectangle {

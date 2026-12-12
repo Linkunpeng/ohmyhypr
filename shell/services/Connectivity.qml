@@ -10,6 +10,9 @@ Singleton {
     property string openMenu: ""
     property string targetScreen: ""
     property string error: ""
+    property bool hasSnapshot: false
+    property string queryError: ""
+    readonly property bool initializing: !hasSnapshot && query.running
     readonly property bool busy: action.running
 
     function toggleMenu(kind: string, screen: string): void {
@@ -29,18 +32,25 @@ Singleton {
         openMenu = "";
     }
 
-    Timer { interval: 5000; repeat: true; running: true; triggeredOnStart: true; onTriggered: root.refresh() }
+    Timer { interval: root.openMenu ? 5000 : 45000; repeat: true; running: true; triggeredOnStart: true; onTriggered: root.refresh() }
     Timer { id: refreshAfterScan; interval: 1400; onTriggered: root.refresh() }
     Process {
         id: query
         command: [Omh.omh, "connectivity", "status"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const data = JSON.parse(text);
-                    root.wifi = data.wifi;
-                    root.bluetooth = data.bluetooth;
-                } catch (e) { console.warn("connectivity status: invalid response"); }
+        stdout: StdioCollector { id: snapshot }
+        onExited: (code, status) => {
+            try {
+                const data = JSON.parse(snapshot.text);
+                if (code !== 0 || status !== 0 || !Array.isArray(data?.wifi?.networks)
+                        || !Array.isArray(data?.bluetooth?.devices))
+                    throw new Error("Invalid connectivity response");
+                root.wifi = data.wifi;
+                root.bluetooth = data.bluetooth;
+                root.hasSnapshot = true;
+                root.queryError = "";
+            } catch (_) {
+                root.queryError = root.hasSnapshot ? "Refresh failed · showing previous results · R to retry"
+                                                   : "Status unavailable · R to retry";
             }
         }
     }

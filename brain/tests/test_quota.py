@@ -15,8 +15,9 @@ class QuotaTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         self.env = dict(
-            os.environ, PATH=str(self.root), HOME=str(self.root), XDG_CONFIG_HOME=str(self.root),
+            os.environ, XDG_RUNTIME_DIR=str(self.root), PATH=str(self.root), HOME=str(self.root), XDG_CONFIG_HOME=str(self.root),
         )
+        self.env.pop("DEEPSEEK_API_KEY", None)
 
     def executable(self, name, body):
         path = self.root / name
@@ -91,3 +92,88 @@ sys.stdin.read()
     def test_missing_and_malformed_commands_return_empty_array(self):
         self.executable("agyp", 'print("{")')
         self.assertEqual(self.quota(), [])
+
+    def test_diagnostics_redact_wallet_errors(self):
+        self.executable("dsh", 'print(json.dumps({"ohmyhyprDshBalance": {"status":"secret"}}))')
+        result = subprocess.check_output(
+            [sys.executable, "-m", "ohmyhypr.cli", "quota", "--diagnose"],
+            env=self.env, text=True, timeout=15,
+        )
+        self.assertNotIn("secret", result)
+        self.assertIn({"name": "DSH", "status": "wallet_not_ready"}, json.loads(result))
+
+
+class DeepSeekTests(unittest.TestCase):
+    def test_balances_and_auth(self):
+        from unittest.mock import patch
+
+        from ohmyhypr import quota
+
+        with patch.object(quota.http.client, "HTTPSConnection") as https:
+            connection = https.return_value
+            response = connection.getresponse.return_value
+            response.status = 200
+            response.read.return_value = json.dumps({"is_available": True, "balance_infos": [
+                {"currency": "CNY", "total_balance": "3.20", "topped_up_balance": "3.00",
+                 "granted_balance": "0.20"},
+                {"currency": "USD", "total_balance": "0.00"},
+            ]})
+            rows = quota._deepseek("test-token")
+            https.assert_called_with("api.deepseek.com", timeout=quota.TIMEOUT)
+            connection.request.assert_called_once_with(
+                "GET", "/user/balance", headers={"Authorization": "Bearer test-token"})
+            self.assertEqual([r["value"] for r in rows], ["3.20 CNY", "3.00 CNY", "0.20 CNY", "0.00 USD"])
+            response.status = 401
+            with self.assertRaisesRegex(quota.ProviderError, "^auth_failed$"):
+                quota._deepseek("test-token")
+            response.status = 302
+            with self.assertRaisesRegex(quota.ProviderError, "^http_302$"):
+                quota._deepseek("test-token")
+
+    def test_private_key_file(self):
+        from unittest.mock import patch
+
+        from ohmyhypr import quota
+
+        with tempfile.TemporaryDirectory() as folder, patch.object(quota.paths, "CONFIG", Path(folder)):
+            with self.assertRaisesRegex(quota.ProviderError, "not_configured"):
+                quota._deepseek("")
+            key = Path(folder) / "deepseek.key"
+            key.write_text("test-token\n")
+            key.chmod(0o644)
+            with self.assertRaisesRegex(quota.ProviderError, "insecure_key_file"):
+                quota._deepseek("")
+            quota.save_deepseek_key("test-token")
+            self.assertEqual(key.stat().st_mode & 0o777, 0o600)
+            with patch.object(quota.http.client, "HTTPSConnection") as https:
+                https.return_value.getresponse.return_value.status = 401
+                with self.assertRaisesRegex(quota.ProviderError, "auth_failed"):
+                    quota._deepseek("")
+
+    def test_dsh_key_is_opt_in_and_lower_priority(self):
+        from unittest.mock import patch
+
+        from ohmyhypr import quota
+
+        cfg = {"quota": {"use_dsh_key": True}}
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, DSH_HOME=folder), \
+                patch.object(quota.paths, "CONFIG", Path(folder)), \
+                patch.object(quota.http.client, "HTTPSConnection") as https:
+            source = Path(folder) / ".credentials.yaml"
+            source.write_text("records:\n  DEEPSEEK_API_KEY: sk-wrong000000000000\n"
+                              "refs:\n  DEEPSEEK_API_KEY: sk-sample000000000000\n")
+            source.chmod(0o600)
+            with self.assertRaisesRegex(quota.ProviderError, "not_configured"):
+                quota._deepseek("")
+            https.assert_not_called()
+            conn = https.return_value
+            conn.getresponse.return_value.status = 200
+            conn.getresponse.return_value.read.return_value = b'{"balance_infos":[]}'
+            quota._deepseek("", cfg)
+            self.assertEqual(conn.request.call_args.kwargs["headers"]["Authorization"],
+                             "Bearer sk-sample000000000000")
+            self.assertFalse((Path(folder) / "deepseek.key").exists())
+            quota.save_deepseek_key("dedicated")
+            quota._deepseek("", cfg)
+            self.assertEqual(conn.request.call_args.kwargs["headers"]["Authorization"],
+                             "Bearer dedicated")

@@ -9,6 +9,7 @@ import Quickshell.Hyprland
 Singleton {
     id: root
 
+    property string quotaScreen: ""
     property bool omniboxOpen: false
     property bool themePickerOpen: false
     property bool wallpaperPickerOpen: false

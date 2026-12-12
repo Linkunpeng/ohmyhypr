@@ -6,6 +6,7 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
 import "../services"
+import "../services/Navigation.js" as Nav
 
 PanelWindow {
     id: root
@@ -98,8 +99,8 @@ PanelWindow {
 
         ColumnLayout {
             anchors.fill: parent
-            anchors.margins: 24
-            spacing: 14
+            anchors.margins: Theme.panelPadding + 6
+            spacing: Theme.sectionGap + 2
             RowLayout {
                 Layout.fillWidth: true
                 Text {
@@ -160,6 +161,7 @@ PanelWindow {
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 focus: true
+                Keys.onPressed: event => Nav.scroll(keys, event)
                 Keys.onEscapePressed: Omh.shortcutGuideOpen = false
                 ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 

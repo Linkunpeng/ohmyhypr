@@ -131,8 +131,8 @@ PanelWindow {
 
         ParallelAnimation {
             id: entrance
-            NumberAnimation { target: panel; property: "opacity"; from: 0; to: 1; duration: 150 }
-            NumberAnimation { target: panel; property: "scale"; from: 0.975; to: 1; duration: 180; easing.type: Easing.OutCubic }
+            NumberAnimation { target: panel; property: "opacity"; from: 0; to: 1; duration: Theme.duration(150) }
+            NumberAnimation { target: panel; property: "scale"; from: 0.975; to: 1; duration: Theme.duration(180); easing.type: Easing.OutCubic }
         }
 
         Rectangle {
@@ -315,7 +315,7 @@ PanelWindow {
 
         Behavior on tone {
             enabled: root.animated
-            ColorAnimation { duration: 100 }
+            ColorAnimation { duration: Theme.duration(100) }
         }
 
         background: Rectangle {

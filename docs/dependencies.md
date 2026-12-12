@@ -24,9 +24,9 @@
 |---|---|---|---|
 | 默认应用快捷键 | `kitty`、`thunar`、`chromium`、`rofi`；Ranger 快捷键还需 `ranger` | 对应应用快捷键不可用；终端、文件管理器、浏览器、启动器可在 `local.lua` 替换 | [settings.lua](../hypr/lua/omh/settings.lua)、[binds.lua](../hypr/lua/omh/binds.lua) |
 | 临时终端 | 配置的终端、`hyprctl`、`jq` | 临时终端无法创建或切换 | [dropdown-terminal.sh](../scripts/dropdown-terminal.sh) |
-| 截图与标注 | `slurp`、`grim`、`satty`、`wl-copy`、`xdg-user-dir` | 选择、截图、编辑、复制或保存流程中相应步骤不可用；脚本使用 `/usr/bin/` 绝对路径，单纯存在于其他 PATH 目录不足以保证可用 | [screenshot.sh](../scripts/screenshot.sh) |
+| 截图与标注 | 系统 Python 3、GTK 3、`gtk-layer-shell`、`python-gobject`、`python-cairo`、`slurp`、`grim`、`satty`、`wl-copy`、`xdg-user-dir` | 选择、截图、编辑、复制或保存流程中相应步骤不可用；脚本使用 `/usr/bin/` 绝对路径，单纯存在于其他 PATH 目录不足以保证可用 | [screenshot.sh](../scripts/screenshot.sh) |
 | 手动锁屏 | `hyprlock` | `Alt+L` 依赖 Hyprlock 和系统 PAM 配置。锁屏字体为 Noto Sans CJK SC | [lockscreen.py](../brain/src/ohmyhypr/lockscreen.py) |
-| AI 额度 | `cx`、`agyp`、`dsh`，以及各自的账户登录和网络连接 | 查询失败的工具在弹层中隐藏 | [quota.py](../brain/src/ohmyhypr/quota.py)、[额度命令配置](appearance.md#扩展-ai-额度查询) |
+| AI 额度 | `cx`、`agyp`、`dsh`，以及各自的账户登录和网络连接 | DeepSeek 官方余额使用 API Key，可选复用本机 DSH 的官方密钥；查询失败的工具在面板中隐藏 | [quota.py](../brain/src/ohmyhypr/quota.py)、[额度命令配置](appearance.md#扩展-ai-额度查询) |
 | 电源菜单 | `systemctl`、systemd-logind 和当前会话的电源操作权限 | 关机或重启请求失败时在菜单中显示错误 | [PowerMenu.qml](../shell/power/PowerMenu.qml) |
 | 壁纸取色 | `ffmpeg`，支持读取所选图片格式 | 更换图片并提取配色失败；应用主题时提取失败会回退到主题配色 | [palette.py](../brain/src/ohmyhypr/palette.py)、[theme.py](../brain/src/ohmyhypr/theme.py) |
 | 剪贴板与历史 | `wl-paste`；历史记录另需 `cliphist` | 上下文无法读取剪贴板，或历史守护进程无法工作 | [context.py](../brain/src/ohmyhypr/context.py)、[autostart.lua](../hypr/lua/omh/autostart.lua) |
@@ -36,7 +36,7 @@
 | 媒体 | MPRIS 兼容播放器和会话 D-Bus；媒体键需 `playerctl`，滚轮调音量需 `wpctl` | 无播放器时无曲目信息；缺少对应命令时媒体键或滚轮无效 | [Media.qml](../shell/bar/Media.qml)、[binds.lua](../hypr/lua/omh/binds.lua) |
 | 音频频谱 | `cava`，及其配置使用的 PulseAudio 兼容音频源 | 不显示频谱 | [Cava.qml](../shell/services/Cava.qml)、[cava.conf](../shell/bar/cava.conf) |
 | 通知与托盘 | 会话 D-Bus、Quickshell Notifications / SystemTray；主动发送通知需 `notify-send`；托盘恢复需 `busctl` | 缺失时对应通知或托盘功能不可用；嵌套会话不接管通知服务 | [NotificationStore.qml](../shell/services/NotificationStore.qml)、[TrayRecovery.qml](../shell/services/TrayRecovery.qml) |
-| 系统指标 | Linux `/proc`、`/sys` 和文件系统统计；GPU 使用率 / 显存读取 AMD 驱动 sysfs，优先选显存最大的设备 | 未提供或不可读的值显示 `—`；不支持的 GPU 驱动不提供此处指标 | [metrics.py](../brain/src/ohmyhypr/metrics.py)、[Gpu.qml](../shell/bar/Gpu.qml) |
+| 系统指标 | Linux `/proc`、`/sys` 和文件系统统计；NVIDIA 使用驱动自带的 NVML（libnvidia-ml.so.1，支持显存接口 v2），通过 Python 标准库 ctypes 读取；备用来源为 AMD sysfs | 未提供或不可读的值显示 `—`；不支持的 GPU 驱动不提供此处指标 | [metrics.py](../brain/src/ohmyhypr/metrics.py)、[Gpu.qml](../shell/bar/Gpu.qml) |
 | 中文输入与 Qt 外观 | `fcitx5`；`qt6ct` 及其 Qt 平台主题插件 | 输入法或指定的 Qt 外观不可用；主题内容需另行配置 | [autostart.lua](../hypr/lua/omh/autostart.lua)、[env.lua](../hypr/lua/omh/env.lua) |
 | AI 问答 | 已配置并可访问的 OpenAI / Anthropic 兼容 HTTP API、模型和按需提供的密钥 | 未配置或服务不可达时问答不可用；默认不附带桌面上下文 | [providers.py](../brain/src/ohmyhypr/providers.py)、[配置示例](../config/ohmyhypr.example.toml) |
 
@@ -60,14 +60,14 @@
 ```text
 Hyprland → hypr/lua/omh/autostart.lua → qs → shell/shell.qml → bar / 面板
                                       └→ bin/omh → uv → Python Brain
-bar 系统指标 → SystemStats.qml → bin/omh metrics --watch → /proc、/sys、statvfs
+bar 系统指标 → SystemStats.qml → bin/omh metrics --watch → NVML、/proc、/sys、statvfs
 bar 音频 → Quickshell PipeWire → PipeWire；操作 → wpctl → WirePlumber
 bar 网络菜单 → bin/omh connectivity → busctl → 系统 D-Bus → iwd / BlueZ
                                               └→ bluetoothctl（扫描）
                                       → 终端 → iwctl / bluetoothctl（交互认证）
-截图快捷键 → screenshot.sh → slurp → grim → satty → wl-copy / 截图文件
+截图快捷键 → screenshot.sh → grim → freeze.py 冻结与 slurp 框选 → satty → wl-copy / 截图文件
 Alt+L → bin/omh lock → hyprlock / PAM
-bar AI 额度 → bin/omh quota → cx / agyp / dsh 或用户配置的命令
+bar AI 额度 → bin/omh quota → cx / agyp / dsh / DeepSeek 官方余额接口或用户配置的命令
 电源菜单 → 确认 → systemctl poweroff / reboot → systemd-logind
 壁纸和主题 → bin/omh → ffmpeg（图片取色）→ theme.json / theme.lua → Quickshell / Hyprland
 AI 问答 → bin/omh ask → 配置的 HTTP API → 模型服务
@@ -79,3 +79,14 @@ AI 问答 → bin/omh ask → 配置的 HTTP API → 模型服务
 - `make verify` 不启动桌面或验证实时服务。`make dev` 会在当前桌面打开嵌套窗口，应先取得用户同意。
 - 增删或替换外部调用、服务、QML 模块、字体、构建工具时，同步更新本清单的分类、影响、入口和链路，以及 [组件表](components.md)；需要自动检查的命令同时更新 `doctor.py` 和对应文档。
 - `local.lua`、用户主题、主题 hooks、外部模型服务及其自身依赖由使用者按本机情况另行维护，不在仓库默认清单中穷举。
+
+### 验证工具
+
+`make verify` 包含 `make verify-qml`，需要 Qt 6 的 qmllint、qmltestrunner 和 QtTest QML 模块。
+脚本在 /usr/lib/qt6/bin 和 PATH 查找工具。语法错误和重复 ID 会阻止通过，
+Quickshell 运行时类型产生的警告不阻塞。导航测试使用 offscreen 平台，无需打开桌面窗口。
+可选的 omhd 仅使用 Python 标准库和当前用户的私有运行目录。
+
+可选的 omhd 自启动依赖 systemd 用户管理器和仓库的 bin/omh（uv）。
+[安装和停用](components.md#用户会话自启动)。前台运行无需 systemd。
+公共按钮采用 Qt Quick Templates，使用与 Qt Quick Controls 配套的 Qt 6 模块。

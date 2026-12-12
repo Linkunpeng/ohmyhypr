@@ -57,7 +57,7 @@ Rectangle {
                 implicitHeight: BarStyle.moduleHeight - 4
                 Behavior on padding {
                     NumberAnimation {
-                        duration: 300
+                        duration: Theme.duration(300)
                         easing.type: Easing.BezierSpline
                         easing.bezierCurve: [0.55, -0.68, 0.48, 1.682, 1, 1]
                     }

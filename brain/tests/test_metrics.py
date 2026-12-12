@@ -69,5 +69,62 @@ class MetricsTests(unittest.TestCase):
             self.assertEqual(metrics.gpu_usage(root), (None, None))
 
 
+class NvidiaTests(unittest.TestCase):
+    def test_nvml_preferred_and_unavailable_sensor_does_not_mix_cards(self):
+        from unittest.mock import Mock, patch
+
+        from ohmyhypr import nvidia
+
+        lib = Mock()
+        lib.nvmlInit_v2.return_value = 0
+
+        def count(out):
+            out._obj.value = 2
+            return 0
+
+        def handle(index, out):
+            out._obj.value = index + 1
+            return 0
+
+        def memory(device, out):
+            out._obj.total = device.value * 8192 * 2**20
+            out._obj.used = 4096 * 2**20
+            return 0
+
+        def usage(device, out):
+            out._obj.gpu = 100 if device.value == 2 else 0
+            return 0
+
+        lib.nvmlDeviceGetCount_v2.side_effect = count
+        lib.nvmlDeviceGetHandleByIndex_v2.side_effect = handle
+        lib.nvmlDeviceGetMemoryInfo_v2.side_effect = memory
+        lib.nvmlDeviceGetUtilizationRates.side_effect = usage
+        lib.nvmlDeviceGetFanSpeed.return_value = 3
+        with patch.object(nvidia.ct, "CDLL", return_value=lib), patch.object(metrics, "gpu_usage") as amd:
+            monitor = nvidia.Monitor()
+            sample = metrics.gpu_stats(monitor)
+            self.assertEqual((sample["gpu"], sample["vram"]), (100, 25))
+            self.assertEqual(sample["vram_total_mib"], 16384)
+            self.assertIsNone(sample["gpu_fan"])
+            lib.nvmlDeviceGetUtilizationRates.side_effect = None
+            lib.nvmlDeviceGetUtilizationRates.return_value = 0
+            self.assertEqual(metrics.gpu_stats(monitor)["gpu"], 0)
+            lib.nvmlDeviceGetUtilizationRates.return_value = 3
+            self.assertIsNone(metrics.gpu_stats(monitor)["gpu"])
+            amd.assert_not_called()
+            monitor.close()
+            lib.nvmlShutdown.assert_called_once()
+
+    def test_no_nvml_falls_back_to_amd(self):
+        from unittest.mock import patch
+
+        from ohmyhypr import nvidia
+
+        with patch.object(nvidia.ct, "CDLL", side_effect=OSError), \
+                patch.object(metrics, "gpu_usage", return_value=(4, 12)):
+            self.assertEqual(metrics.gpu_stats(nvidia.Monitor()),
+                             {"gpu_name": "AMD", "gpu": 4, "vram": 12})
+
+
 if __name__ == '__main__':
     unittest.main()

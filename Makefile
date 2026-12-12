@@ -22,3 +22,7 @@ install-cli:   ## put `omh` on PATH (editable)
 
 themes:        ## list themes
 	@bin/omh theme list
+
+.PHONY: verify-qml
+verify-qml:
+	@scripts/verify-qml.sh

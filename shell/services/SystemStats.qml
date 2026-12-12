@@ -6,6 +6,14 @@ import Quickshell.Io
 Singleton {
     id: root
     property var metrics: ({})
+    IpcHandler {
+        target: "systemStats"
+        function gpu(): string {
+            const m = root.metrics;
+            return JSON.stringify({name: m.gpu_name, gpu: m.gpu, vram: m.vram,
+                                   usedMiB: m.vram_used_mib, totalMiB: m.vram_total_mib});
+        }
+    }
     Process {
         running: true
         command: [Omh.omh, "metrics", "--watch"]

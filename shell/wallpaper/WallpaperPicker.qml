@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import "../services"
+import "../services/Navigation.js" as Nav
 
 PanelWindow {
     id: root
@@ -83,8 +84,8 @@ PanelWindow {
         MouseArea { anchors.fill: parent }
         ColumnLayout {
             anchors.fill: parent
-            anchors.margins: 24
-            spacing: 14
+            anchors.margins: Theme.panelPadding + 6
+            spacing: Theme.sectionGap + 2
             Text {
                 text: "选择壁纸 · " + root.targetScreen
                 color: Theme.fg
@@ -109,6 +110,16 @@ PanelWindow {
                 keyNavigationEnabled: true
                 focus: true
                 ScrollBar.vertical: ScrollBar {}
+                Keys.onPressed: event => {
+                    switch (Nav.direction(event)) {
+                    case "left": grid.moveCurrentIndexLeft(); break;
+                    case "right": grid.moveCurrentIndexRight(); break;
+                    case "down": grid.moveCurrentIndexDown(); break;
+                    case "up": grid.moveCurrentIndexUp(); break;
+                    default: return;
+                    }
+                    event.accepted = true;
+                }
                 Keys.onEscapePressed: if (!update.running) Omh.wallpaperPickerOpen = false
                 Keys.onReturnPressed: root.apply()
                 Keys.onEnterPressed: root.apply()

@@ -76,11 +76,11 @@ waybar 中取自 wallust 的两种颜色改为跟随主题：描边用 `accent`�
   高亮的是当前焦点工作区。窗口图标按 waybar 的 window-rewrite 表匹配，
   见 [windowicons.js](../shell/bar/windowicons.js)。
 - 时钟：左键切换长日期，悬停显示全年日历。
-- AI 额度：点击时钟右侧的星芒仪表图标，查询订阅剩余额度与重置时间，或查看 DSH 钱包余额。查询失败的工具会被隐藏。
+- AI 额度：点击时钟右侧的星芒仪表图标，查询订阅剩余额度与重置时间，或查看 DeepSeek API 与 DSH 钱包余额。查询失败的工具会被隐藏。
 - 网速：左键打开 Wi-Fi 菜单，右键打开蓝牙菜单。Wi-Fi 菜单使用 iwd，蓝牙菜单使用 BlueZ；
   首次连接需要凭据的网络或配对设备会打开 Kitty 终端完成交互。
 - 音量：左键静音，滚轮调节，右键打开 pavucontrol。
-- 指标每秒刷新，温度按 CPU 传感器名称识别。GPU 指标通过 AMD 驱动读取，优先选择显存最大的 GPU；无法读取的数值显示为「—」。cava 未安装时左侧频谱不显示。
+- 根分区用量每 30 秒刷新，其余指标每秒刷新，温度按 CPU 传感器名称识别。GPU 优先监控 NVIDIA，未找到可用 NVIDIA 设备时回退 AMD；同一厂商多卡优先选择显存最大的设备。悬停查看设备名称、显存用量、温度、功耗和风扇转速百分比（按驱动支持显示）。单个指标不可读时显示「—」，不会混用另一张卡的数据。cava 未安装时左侧频谱不显示。
 
 托盘支持左键激活、右键菜单、中键和滚轮；只有支持系统托盘协议的应用才会显示。
 状态栏启动时会尝试恢复仍在运行、但因托盘服务切换而丢失的活动图标。
@@ -90,7 +90,7 @@ waybar 中取自 wallust 的两种颜色改为跟随主题：描边用 `accent`�
 `bin/omh quota` 输出当前查询结果的 JSON。内置查询使用 `cx app-server`、
 `agyp usage --json` 以及 `dsh sdk` 的账户钱包服务。
 在 `~/.config/ohmyhypr/config.toml` 的 `[quota.commands]` 中可用参数数组新增工具，
-或以 `"Codex"`、`"Gemini / AGY"`、`"DSH"` 为键覆盖内置查询。
+或以 `"Codex"`、`"Gemini / AGY"`、`"DSH"`、`"DeepSeek"` 为键覆盖内置查询。
 
 ```toml
 [quota.commands]
@@ -106,3 +106,29 @@ waybar 中取自 wallust 的两种颜色改为跟随主题：描边用 `accent`�
   {"label": "钱包余额", "value": "10 CNY"}
 ]
 ```
+
+### 额度排查
+
+面板重新打开时复用两分钟内的结果，按 r 强制刷新。
+`bin/omh quota --refresh` 跳过服务缓存，`--timestamp` 附带查询时间（Unix 秒）。
+`bin/omh quota --diagnose` 直接查询并仅输出提供方名称和状态。
+DSH 的 no_reply 表示未收到 SDK 消息，wallet_unavailable 表示未取得余额对象，
+wallet_not_ready 表示钱包尚未就绪，empty 表示没有可显示的记录。这些状态不能单独证明登录已失效。
+
+### DeepSeek 官方 API 余额
+
+在本机交互终端运行 `bin/omh quota --set-deepseek-key`，在隐藏提示中输入
+[DeepSeek 开放平台密钥](https://platform.deepseek.com/api_keys)。密钥以明文保存在
+`$XDG_CONFIG_HOME/ohmyhypr/deepseek.key`（默认 `~/.config/ohmyhypr/deepseek.key`），
+权限为 0600。再次运行会替换文件。按额度面板的 r 强制刷新，无需重启服务。
+也可使用 `DEEPSEEK_API_KEY`，它优先于文件。仅在终端中设置的环境变量不会自动传给桌面服务。
+
+已在 DSH 中配置官方密钥时，可在 ohmyhypr 的 config.toml 的 `[quota]` 下设置
+`use_dsh_key = true`（默认关闭）。仅当环境变量和专用密钥文件均缺失时，才读取
+`${DSH_HOME:-~/.dsh}/.credentials.yaml` 中的 `refs.DEEPSEEK_API_KEY` 明文项。
+只接受当前用户私有的普通文件，不解析其他登录凭据。DSH 更新密钥后按 r 刷新。
+
+查询使用 [GET /user/balance](https://api-docs.deepseek.com/zh-cn/api/get-user-balance/)。
+可用余额已包含赠金和充值余额，按币种分别显示。DSH SDK 保持独立。
+`--diagnose` 中 not_configured 表示未配置，insecure_key_file 表示文件所有者或权限异常，
+auth_failed 表示认证或授权失败。停用时关闭 use_dsh_key，移除专用密钥文件和环境变量，再按 r 刷新。

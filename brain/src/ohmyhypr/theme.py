@@ -52,6 +52,9 @@ DEFAULTS: dict[str, Any] = {
     "font": {"ui": "Inter", "mono": "JetBrainsMono Nerd Font", "size": 13},
     "effects": {"blur": True, "shadow": True, "dim_inactive": False, "animation": "smooth",
                 "active_opacity": 1.0, "inactive_opacity": 1.0},
+    "spacing": {"panel": 18, "section": 12, "item": 8},
+    "motion": {"percent": 100},
+    "controls": {"height": 30, "padding": 10, "radius": 7, "duration_ms": 150},
     "hooks": {"apply": []},
 }
 
@@ -98,6 +101,20 @@ def resolve(theme_id: str) -> dict[str, Any]:
     t = _merge(copy.deepcopy(DEFAULTS), raw)
     t["id"] = theme_id
     t["meta"]["name"] = t["meta"]["name"] or theme_id
+
+    limits = {
+        "controls": {"height": (24, 40), "padding": (4, 16), "radius": (0, 20),
+                     "duration_ms": (0, 600)},
+        "spacing": {"panel": (8, 28), "section": (4, 20), "item": (2, 12)},
+        "motion": {"percent": (0, 200)},
+    }
+    for section, fields in limits.items():
+        if not isinstance(t[section], dict):
+            raise ThemeError(f"{path}: {section} must be a table")
+        for key, (low, high) in fields.items():
+            value = t[section][key]
+            if type(value) is not int or not low <= value <= high:
+                raise ThemeError(f"{path}: {section}.{key} must be an integer in {low}..{high}")
 
     pal = t["palette"]
     for key, value in list(pal.items()):

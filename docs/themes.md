@@ -50,3 +50,35 @@ omh theme apply <id>
 状态栏使用左、中、右三段独立悬浮布局，段间透明区域可点击下方窗口，样式固定为 waybar 风格
 （见 [外观](appearance.md#状态栏)）。主题只影响它的位置（`[shape] bar_position`）、描边色（`accent`）
 和音量色（`accent_alt`）；`bar`、`bar_height`、`bar_opacity`、`widget` 不再作用于状态栏。
+
+### 面板按钮
+
+网络面板和通知中心共用以下可选设置。旧主题沿用默认值，尺寸单位为逻辑像素。
+通知中心的胶囊按钮比常规按钮矮 4 像素，内容过高时会自动撑开。
+
+```toml
+[controls]
+height = 30        # 24–40
+padding = 10       # 单侧水平留白，4–16
+radius = 7         # 网络按钮圆角，0–20
+duration_ms = 150  # 颜色过渡，0–600，设为 0 可关闭
+```
+
+### 面板间距与动效
+
+以下为默认值，旧主题可省略这两节。修改主题后按原有流程应用主题即可。
+
+```toml
+[spacing]
+panel = 18    # 内容边距，8–28
+section = 12  # 区块间距，4–20
+item = 8      # 列表、操作按钮间距，2–12
+
+[motion]
+percent = 100 # 动画时长百分比，0–200
+```
+
+网络、通知和 AI 额度面板共用间距设置。壁纸选择和快捷键说明在 panel 和 section 基础上分别多留 6 和 2 像素。
+percent 设为 50 时动画时长减半，设为 0 时关闭这些过渡。原有的
+`effects.animation = "none"` 同样会关闭过渡。时长缩放覆盖 Shell 的主题颜色、壁纸淡入淡出、
+状态栏、主题选择、电源菜单与控件过渡，包括 `controls.duration_ms`。它不会改变轮询间隔或 Hyprland 窗口动画时长。

@@ -42,7 +42,7 @@ PanelWindow {
         asynchronous: true
         sourceSize: Qt.size(root.width, root.height)
         opacity: root.showA ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: 700; easing.type: Easing.InOutQuad } }
+        Behavior on opacity { NumberAnimation { duration: Theme.duration(700); easing.type: Easing.InOutQuad } }
     }
 
     Image {
@@ -52,7 +52,7 @@ PanelWindow {
         asynchronous: true
         sourceSize: Qt.size(root.width, root.height)
         opacity: root.showA ? 0 : 1
-        Behavior on opacity { NumberAnimation { duration: 700; easing.type: Easing.InOutQuad } }
+        Behavior on opacity { NumberAnimation { duration: Theme.duration(700); easing.type: Easing.InOutQuad } }
     }
 
     function show(path: string): void {

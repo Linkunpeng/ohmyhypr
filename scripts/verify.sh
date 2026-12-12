@@ -8,6 +8,10 @@ out="$(Hyprland --verify-config -c "$REPO/hypr/hyprland.lua" 2>&1 | tail -1)"
 echo "    $out"
 [[ "$out" == "config ok" ]]
 
+echo "==> screenshot: syntax"
+bash -n "$REPO/scripts/screenshot.sh"
+python3 -m py_compile "$REPO/scripts/freeze.py"
+
 echo "==> brain: py_compile"
 python3 -m py_compile "$REPO"/brain/src/ohmyhypr/*.py
 echo "    ok"
@@ -27,3 +31,4 @@ for t in theme.available():
     theme.resolve(t)
     print(f"    {t} ok")
 PY
+"$REPO/scripts/verify-qml.sh"
