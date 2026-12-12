@@ -38,7 +38,7 @@ PopupWindow {
             anchors.centerIn: parent
             text: root.text
             textFormat: root.textFormat
-            color: "#ffffff"
+            color: BarStyle.text
             font.family: BarStyle.font
             font.pixelSize: BarStyle.fontSize
             font.bold: true

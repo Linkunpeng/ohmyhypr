@@ -3,7 +3,7 @@ return function(s)
 	-- The bar stays unblurred like the waybar it mirrors.
 	hl.layer_rule({
 		name = "omh-shell-blur",
-		match = { namespace = "^omh-(omnibox|themes|notifications)$" },
+		match = { namespace = "^omh-(omnibox|themes|notifications|connectivity|quota)$" },
 		blur = true,
 		ignore_alpha = 0.1,
 	})

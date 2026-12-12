@@ -41,7 +41,7 @@ return function(s)
 			},
 			blur = {
 				enabled = fx.blur,
-				size = 6,
+				size = fx.blur_size or 6,
 				passes = 3,
 				popups = true,
 			},
@@ -59,6 +59,7 @@ return function(s)
 	hl.animation({ leaf = "windows", enabled = true, speed = a.speed, bezier = "omh", style = a.style })
 	hl.animation({ leaf = "windowsOut", enabled = true, speed = a.out, bezier = "omhOut", style = a.style })
 	hl.animation({ leaf = "fade", enabled = true, speed = a.out, bezier = "omhOut" })
-	hl.animation({ leaf = "workspaces", enabled = true, speed = a.speed, bezier = "omh", style = a.ws })
+	local ws = ANIMATIONS[fx.workspace] or a
+	hl.animation({ leaf = "workspaces", enabled = fx.workspace ~= "none", speed = ws.speed, bezier = "omh", style = ws.ws })
 	hl.animation({ leaf = "layers", enabled = true, speed = a.out, bezier = "omh", style = "fade" })
 end

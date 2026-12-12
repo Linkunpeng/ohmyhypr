@@ -1,0 +1,31 @@
+[meta]
+name = "柔和 Soft"
+description = "大圆角 · 宽间距 · 舒缓过渡"
+
+[shape]
+radius = 24
+gaps_in = 8
+gaps_out = 16
+border = 2
+bar = "floating"
+bar_height = 38
+widget = "rounded"
+
+[effects]
+blur = true
+blur_size = 5
+shadow = true
+panel_opacity = 0.85
+animation = "smooth"
+
+[controls]
+height = 34
+radius = 16
+
+[spacing]
+panel = 26
+section = 14
+item = 12
+
+[motion]
+percent = 140

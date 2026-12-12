@@ -3,8 +3,8 @@
 ## 更换壁纸
 
 按 `Super+Shift+W` 打开缩略图浮窗，默认递归列出
-`~/Pictures/wallpapers` 中的图片。单击选择后按 Enter 或点击「应用到此屏幕」，也可双击应用；
-Esc 关闭。目标屏幕在打开浮窗时固定，应用时仅更换这块屏幕的壁纸。
+`~/Pictures/wallpapers` 中的图片。单击或方向键预览，按住空格对比，Enter 或「应用」确认，也可双击应用。
+Esc 取消。默认只更换打开面板时的目标屏幕，可切换为全部屏幕，也可切换填充、适应和居中。
 
 在 `~/.config/ohmyhypr/config.toml` 中更换目录：
 
@@ -16,6 +16,7 @@ directory = "~/Pictures/wallpapers"
 命令行也可指定目标屏幕（不指定 `--screen` 时应用到全部屏幕）：
 
 ```bash
+bin/omh wallpaper set ~/Pictures/wallpaper.jpg --preview  # 只预览
 bin/omh wallpaper set ~/Pictures/wallpaper.jpg
 bin/omh wallpaper set ~/Pictures/wallpaper.png --fit contain  # cover / contain / center
 bin/omh wallpaper set ~/Pictures/wallpaper.jpg --screen HDMI-A-3
@@ -24,12 +25,12 @@ bin/omh wallpaper current
 bin/omh wallpaper reset  # 恢复当前主题的默认壁纸和配色
 ```
 
-更换壁纸时，使用 `ffmpeg` 缩小并读取图像的可见像素，生成深色或浅色配色（由当前主题决定）。
+更换壁纸时，使用 `ffmpeg` 缩小并读取图像的可见像素，按外观面板的明暗及取色偏好生成配色。
 壁纸可按屏幕独立保存，文字、强调色和边框等界面配色则全局更新；主题的圆角、间距、字体和特效保持不变。
 Quickshell 监听状态文件更新壁纸和控件颜色；在 ohmyhypr 会话内，Hyprland 配置会重新加载以更新边框。
 取色失败时，壁纸和已有配色均不会更改。主题默认壁纸不存在或取色失败时，则保留主题原有颜色。
 
-`omh theme apply <id>` 会切换到该主题自己的默认壁纸；若默认壁纸存在则取色，否则使用主题配色。
+`omh theme apply <id>` 默认保留壁纸及配色；只有显式使用 `--full` 才会应用完整预设。详见[外观面板](themes.md)。
 
 ## 独立管理配色
 
@@ -61,10 +62,8 @@ JSON 需要 `bg`、`surface`、`fg`、`muted`、`accent`、`accent_alt`、`urgen
 
 ## 状态栏
 
-状态栏照搬 JaKooLit waybar 的「[TOP] Default」布局和「[Dark] Latte-Wallust combined」样式：
-三个半透明黑色圆角盒子（底边 2px 描边），JetBrainsMono Nerd Font 粗体，不做模糊。
-waybar 中取自 wallust 的两种颜色改为跟随主题：描边用 `accent`，音量用 `accent_alt`；
-其余颜色与 waybar 相同。尺寸常量见 [BarStyle.qml](../shell/services/BarStyle.qml)。
+状态栏保持左、中、右三段布局。形状及边距跟随风格，文字、背景、描边、日历和图标跟随壁纸色板。
+状态栏透明度参考壁纸上下边缘的亮度自动调整，详见 [BarStyle.qml](../shell/services/BarStyle.qml)。
 
 | 位置 | 模块（悬停展开的抽屉在括号内） |
 |---|---|

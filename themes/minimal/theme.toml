@@ -1,0 +1,31 @@
+[meta]
+name = "极简 Minimal"
+description = "贴边状态栏 · 细边框 · 无阴影"
+
+[shape]
+radius = 4
+gaps_in = 2
+gaps_out = 4
+border = 1
+bar = "docked"
+bar_height = 32
+widget = "square"
+
+[effects]
+blur = false
+blur_size = 6
+shadow = false
+panel_opacity = 1.0
+animation = "snappy"
+
+[controls]
+height = 28
+radius = 2
+
+[spacing]
+panel = 14
+section = 8
+item = 6
+
+[motion]
+percent = 65

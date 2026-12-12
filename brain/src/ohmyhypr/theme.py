@@ -1,4 +1,4 @@
-"""Themes: one file switches wallpaper, palette, shapes, fonts and effects.
+"""Styles preserve the active wallpaper and colors unless a full preset is requested.
 
 themes/<id>/theme.toml (repo) or ~/.config/ohmyhypr/themes/<id>/theme.toml (user)
   → `omh theme apply <id>` resolves it over DEFAULTS and writes
@@ -121,9 +121,9 @@ def resolve(theme_id: str) -> dict[str, Any]:
         if isinstance(value, str) and value in pal and key != value:
             pal[key] = pal[value]  # allow references like border_active = "accent"
     for key, value in pal.items():
-        if key == "bar_opacity":
+        if key in ("opacity", "bar_opacity"):
             if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 1:
-                raise ThemeError(f"{path}: palette.bar_opacity must be between 0 and 1")
+                raise ThemeError(f"{path}: palette.{key} must be between 0 and 1")
         elif key != "opacity" and not HEX.match(str(value)):
             raise ThemeError(f"{path}: palette.{key} must be #rrggbb[aa], got {value!r}")
     pal["bg_rgba"] = _rgba(pal["bg"], pal["opacity"])
@@ -135,6 +135,13 @@ def resolve(theme_id: str) -> dict[str, Any]:
         if not resolved.is_file():
             wp["missing"] = str(resolved)
 
+    fx = t["effects"]
+    alpha = fx.get("panel_opacity", pal["opacity"])
+    if type(alpha) not in (float, int) or not 0 <= alpha <= 1:
+        raise ThemeError(f"{path}: effects.panel_opacity must be between 0 and 1")
+    fx["panel_opacity"] = alpha
+    if type(fx.get("blur_size", 6)) is not int or not 1 <= fx.get("blur_size", 6) <= 40:
+        raise ThemeError(f"{path}: effects.blur_size must be 1..40")
     if t["shape"]["bar"] not in ("floating", "docked"):
         raise ThemeError(f"{path}: shape.bar must be floating|docked")
     t["shape"]["widget_radius"] = {"pill": 999, "rounded": max(4, t["shape"]["radius"] // 2), "square": 0}.get(
@@ -236,23 +243,101 @@ def publish(t: dict[str, Any]) -> dict[str, Any]:
     return report
 
 
-def apply(theme_id: str) -> dict[str, Any]:
-    t = resolve(theme_id)
+def _prepare(theme_id: str | None, *, full=False, **options) -> tuple[dict, str | None]:
+    old = current()
     warning = None
-    t["palette_source"] = "theme"
-    if t["wallpaper"]["path"]:
+    if full and not theme_id:
+        raise ThemeError("choose a theme for --full")
+    if theme_id is None and old:
+        t = old
+    else:
+        t = resolve(theme_id or DEFAULT_ID)
+        if old and not full:
+            # Preserve custom extensions and the exact palette, even if its image is offline.
+            t["meta"]["dark"] = old["meta"]["dark"]
+            for key in ("id", "meta", "shape", "font", "effects", "controls", "spacing",
+                        "motion", "hooks", "source"):
+                old[key] = t[key]
+            t = old
+        else:
+            t["palette_source"] = "theme"
+            if t["wallpaper"]["path"]:
+                try:
+                    palette.follow(t, Path(t["wallpaper"]["path"]))
+                except palette.PaletteError as e:
+                    warning = str(e) + "; using theme colors"
+            elif t["wallpaper"].get("missing"):
+                warning = "wallpaper not found; using theme colors"
+
+    if "animation" in options:
+        t["effects"]["animation"] = options.pop("animation")
+    if "workspace" in options:
+        t["effects"]["workspace"] = options.pop("workspace")
+    if "duration" in options:
+        duration = options.pop("duration")
+        if not 0 <= duration <= 200:
+            raise ThemeError("duration must be 0..200")
+        t.setdefault("motion", {})["percent"] = duration
+    if options:
+        prefs = t.setdefault("color_preferences", {})
+        prefs.update(options)
+        accent = prefs.get("accent", "auto")
+        if accent not in ("auto", "alternate") and not re.fullmatch(r"#[0-9a-fA-F]{6}", accent):
+            raise ThemeError("accent must be auto, alternate or #RRGGBB")
+        if not 0 <= prefs.get("saturation", 100) <= 200:
+            raise ThemeError("saturation must be 0..200")
+        if not 100 <= prefs.get("contrast", 100) <= 160:
+            raise ThemeError("contrast must be 100..160")
+        image = t.get("palette_wallpaper") or t["wallpaper"]["path"]
+        if not image:
+            raise ThemeError("请先选择壁纸再调整取色")
         try:
-            t["palette"] = palette.extract(Path(t["wallpaper"]["path"]), t["meta"]["dark"], t["palette"]["opacity"])
-            t["palette_source"] = "wallpaper"
+            palette.follow(t, Path(image))
         except palette.PaletteError as e:
-            warning = str(e) + "; using theme colors"
-    elif t["wallpaper"].get("missing"):
-        warning = f"wallpaper not found: {t['wallpaper']['missing']} (gradient fallback)"
+            raise ThemeError(str(e)) from e
+    return t, warning
+
+
+def shell_view(t: dict) -> dict:
+    fields = ("id", "meta", "wallpaper", "wallpapers", "palette", "shape", "font", "effects",
+              "controls", "spacing", "motion", "palette_source", "color_preferences")
+    result = {key: t[key] for key in fields if key in t}
+    pal = t["palette"]
+    result["palette"] = {**pal, "bg_rgba": _rgba(pal["bg"], pal["opacity"])}
+    return result
+
+
+def preview(theme_id: str | None, **options) -> dict[str, Any]:
+    t, warning = _prepare(theme_id, **options)
+    result = shell_view(t)
+    if warning:
+        result["warning"] = warning
+    return result
+
+
+def apply(theme_id: str | None, **options) -> dict[str, Any]:
     with state_lock():
+        t, warning = _prepare(theme_id, **options)
         report = publish(t)
     if warning:
         report["warning"] = warning
     return report
+
+
+def reset_wallpaper() -> dict:
+    with state_lock():
+        t = current() or resolve(DEFAULT_ID)
+        preset = resolve(t["id"])
+        t["wallpaper"] = preset["wallpaper"]
+        t.pop("wallpapers", None)
+        t.pop("palette_wallpaper", None)
+        if t["wallpaper"]["path"]:
+            palette.follow(t, Path(t["wallpaper"]["path"]))
+        else:
+            t["palette"] = preset["palette"]
+            t["meta"]["dark"] = preset["meta"]["dark"]
+            t["palette_source"] = "theme"
+        return publish(t)
 
 
 def current() -> dict[str, Any] | None:
@@ -263,7 +348,8 @@ def current() -> dict[str, Any] | None:
 
 
 def summary() -> list[dict[str, Any]]:
-    cur = (current() or {}).get("id")
+    active = current() or {}
+    cur = active.get("id")
     out = []
     for theme_id in available():
         try:
@@ -276,8 +362,10 @@ def summary() -> list[dict[str, Any]]:
             "name": t["meta"]["name"],
             "description": t["meta"]["description"],
             "current": theme_id == cur,
-            "wallpaper": t.get("palette_wallpaper", t["wallpaper"]["path"]),
-            "palette": {k: t["palette"][k] for k in ("bg", "surface", "fg", "accent", "accent_alt")},
+            "wallpaper": active.get("palette_wallpaper", active.get("wallpaper", t["wallpaper"])["path"]),
+            "shape": t["shape"],
+            "effects": {key: t["effects"][key] for key in ("panel_opacity", "blur", "shadow")},
+            "palette": {k: active.get("palette", t["palette"])[k] for k in ("bg", "surface", "fg", "accent", "accent_alt")},
             "radius": t["shape"]["radius"],
         })
     return out

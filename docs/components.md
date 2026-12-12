@@ -30,7 +30,7 @@
 | 发送通知 | `notify-send` | Shell 用它发送通知，由通知服务显示 | [Omh.qml](../shell/services/Omh.qml) |
 | 手动锁屏 | `hyprlock` | `Alt+L` 锁屏 | [lockscreen.py](../brain/src/ohmyhypr/lockscreen.py) |
 | 电源菜单 | Quickshell、`systemctl` | `Alt+P` 打开，确认后关机或重启；嵌套会话中仅预览菜单 | [binds.lua](../hypr/lua/omh/binds.lua)、[PowerMenu.qml](../shell/power/PowerMenu.qml) |
-| 壁纸与取色 | Quickshell、`ffmpeg` | `Super+Shift+W` 选择壁纸；生成的配色同步到 Quickshell 和 Hyprland | [appearance.md](appearance.md)、[palette.py](../brain/src/ohmyhypr/palette.py) |
+| 壁纸与取色 | Quickshell、`ffmpeg` | `Super+Shift+W` 选择壁纸；预览后确认，配色同步到 Quickshell 和 Hyprland，切换风格保留壁纸及色板 | [appearance.md](appearance.md)、[palette.py](../brain/src/ohmyhypr/palette.py) |
 | 输入法 | Fcitx5（`fcitx5`） | 非嵌套会话启动，设置 `XMODIFIERS` | [autostart.lua](../hypr/lua/omh/autostart.lua)、[env.lua](../hypr/lua/omh/env.lua) |
 | 剪贴板 | wl-clipboard（`wl-paste`）、cliphist | Brain 可读取文本；非嵌套会话监听文本和图片并存入历史 | [context.py](../brain/src/ohmyhypr/context.py)、[autostart.lua](../hypr/lua/omh/autostart.lua) |
 | 音量 | WirePlumber（`wpctl`）及音频服务 | 音量键调用默认音频输出 | [binds.lua](../hypr/lua/omh/binds.lua) |
@@ -67,7 +67,7 @@
 ### 后台刷新和键盘操作
 
 网络面板关闭时每 45 秒查询一次，打开时立即查询并切换到 5 秒间隔，操作后主动刷新。
-主题使用 h/l，壁纸使用 h/j/k/l，方向键同样有效。通知用 j/k 选择和 Enter 展开。
+外观面板用 1/2/3 切页，风格和壁纸使用 h/j/k/l，方向键同样有效。通知用 j/k 选择和 Enter 展开。
 快捷键说明、网络和额度面板用 j/k 滚动。网络与额度面板按 r 刷新。输入框沿用文本编辑行为。
 
 可运行 `bin/omh daemon` 启动前台服务（安装 CLI 后也可运行 `omhd`），Ctrl+C 停止。

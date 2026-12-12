@@ -29,7 +29,7 @@ PanelWindow {
     readonly property color muted: Theme.muted
     readonly property color accent: Theme.accent
     readonly property string fontFamily: Theme.font
-    readonly property int cornerRadius: Math.max(14, Theme.radius)
+    readonly property int cornerRadius: Math.max(4, Theme.radius)
 
     PanelFrame {
         design: Theme
@@ -37,7 +37,6 @@ PanelWindow {
         anchors.fill: parent
         anchors.margins: 6
         radius: panel.cornerRadius
-        color: Qt.rgba(panel.background.r, panel.background.g, panel.background.b, Theme.palette.opacity ?? 0.9)
         border.width: 1
         border.color: panel.accent
         Keys.onPressed: event => {

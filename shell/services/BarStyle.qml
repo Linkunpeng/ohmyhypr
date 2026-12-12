@@ -1,36 +1,31 @@
 pragma Singleton
 
-// Look of the status bar, ported from JaKooLit's waybar style
-// "[Dark] Latte-Wallust combined". Waybar takes the border and volume colors from
-// wallust (wallpaper colors 12 and 13); here they follow the theme palette instead.
-
 import QtQuick
 import Quickshell
 
 Singleton {
-    readonly property string font: "JetBrainsMono Nerd Font"
-    readonly property int fontSize: 13
-
-    readonly property int marginTop: 3
-    readonly property int marginSide: 8
-    readonly property int boxHeight: 34       // .modules-*: 2px top padding + 30px content + 2px border
-    readonly property int moduleHeight: 30
-    readonly property int radius: 15
+    readonly property string font: Theme.monoFont
+    readonly property int fontSize: Theme.fontSize
+    readonly property int marginTop: Theme.barFloating ? Math.max(3, Theme.gap / 2) : 0
+    readonly property int marginSide: Theme.barFloating ? Theme.gap : 0
+    readonly property int boxHeight: Math.max(28, Theme.shape.bar_height ?? 34)
+    readonly property int moduleHeight: boxHeight - 4
+    readonly property int radius: Math.min(moduleHeight / 2, Theme.shape.widget_radius ?? 15)
     readonly property int spacing: 3
     readonly property int padding: 6
 
-    readonly property color background: Qt.rgba(1 / 255, 1 / 255, 1 / 255, 0.5)
-    readonly property color border: Theme.accent        // wallust color12
-    readonly property color volume: Theme.accentAlt     // wallust color13
-    readonly property color text: "#e5d9f5"
-    readonly property color inactive: "#6e6a86"
-    readonly property color gold: "#ffd700"
-    readonly property color sapphire: "#209fb5"
-    readonly property color mauve: "#8839ef"
-    readonly property color sky: "#04a5e5"
-    readonly property color teal: "#179299"
-    readonly property color red: "#ff0000"
-    readonly property color tooltip: "#1e1e2e"
+    readonly property color background: Theme.withAlpha(Theme.bgSolid, Theme.palette.bar_opacity ?? 0.78)
+    readonly property color border: Theme.accent
+    readonly property color volume: Theme.accentAlt
+    readonly property color text: Theme.fg
+    readonly property color inactive: Theme.muted
+    readonly property color gold: Theme.accent
+    readonly property color sapphire: Theme.accent
+    readonly property color mauve: Theme.accentAlt
+    readonly property color sky: Theme.fg
+    readonly property color teal: Theme.accent
+    readonly property color red: Theme.urgent
+    readonly property color tooltip: Theme.bgSolid
 
     // waybar max-length: cut to `max` characters, the last one becoming an ellipsis.
     function elide(text: string, max: int): string {

@@ -1,0 +1,31 @@
+[meta]
+name = "玻璃 Glass"
+description = "半透明面板 · 强模糊 · 胶囊控件"
+
+[shape]
+radius = 18
+gaps_in = 6
+gaps_out = 12
+border = 2
+bar = "floating"
+bar_height = 36
+widget = "pill"
+
+[effects]
+blur = true
+blur_size = 9
+shadow = true
+panel_opacity = 0.65
+animation = "smooth"
+
+[controls]
+height = 32
+radius = 16
+
+[spacing]
+panel = 22
+section = 12
+item = 10
+
+[motion]
+percent = 100

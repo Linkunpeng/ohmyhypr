@@ -1,0 +1,31 @@
+[meta]
+name = "紧凑 Compact"
+description = "窄间距 · 小圆角 · 快速过渡"
+
+[shape]
+radius = 6
+gaps_in = 1
+gaps_out = 2
+border = 1
+bar = "docked"
+bar_height = 30
+widget = "rounded"
+
+[effects]
+blur = false
+blur_size = 6
+shadow = false
+panel_opacity = 0.95
+animation = "snappy"
+
+[controls]
+height = 26
+radius = 6
+
+[spacing]
+panel = 12
+section = 7
+item = 5
+
+[motion]
+percent = 45

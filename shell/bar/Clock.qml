@@ -24,7 +24,7 @@ Rectangle {
     Module {
         id: label
         anchors.centerIn: parent
-        color: "#ffffff"
+        color: BarStyle.text
         text: "\uf017 " + (root.alt
             ? Qt.formatDateTime(clock.date, "HH:mm") + "  \uf073 " + Qt.locale().toString(clock.date, "yyyy, dd MMMM, dddd")
             : Qt.formatDateTime(clock.date, "HH:mm:ss"))
@@ -53,8 +53,8 @@ Rectangle {
         const month = m => {
             const name = locale.standaloneMonthName(m, Locale.LongFormat);
             const left = Math.floor((20 - name.length) / 2);
-            const lines = [paint("#ffead3", " ".repeat(left) + name) + " ".repeat(24 - left - name.length),
-                           paint("#ffcc66", weekdays) + "    "];
+            const lines = [paint(Theme.fg, " ".repeat(left) + name) + " ".repeat(24 - left - name.length),
+                           paint(Theme.accent, weekdays) + "    "];
             const first = new Date(year, m, 1);
             const days = new Date(year, m + 1, 0).getDate();
             let cells = [];
@@ -64,11 +64,11 @@ Rectangle {
                 const date = new Date(year, m, day);
                 const text = String(day).padStart(2, " ");
                 const iso = Qt.formatDate(date, "yyyy-MM-dd");
-                cells.push(iso === today ? `<u>${paint("#ff6699", text)}</u>` : paint("#ecc6d9", text));
+                cells.push(iso === today ? `<u>${paint(Theme.urgent, text)}</u>` : paint(Theme.fg, text));
                 if (cells.length === 7 || day === days) {
                     const filler = "   ".repeat(7 - cells.length);
                     // The row's last day shares its ISO week with the rest of a Sunday-first row.
-                    lines.push(cells.join(" ") + filler + " " + paint("#99ffdd", "W" + String(isoWeek(date)).padStart(2, "0")));
+                    lines.push(cells.join(" ") + filler + " " + paint(Theme.accentAlt, "W" + String(isoWeek(date)).padStart(2, "0")));
                     cells = [];
                 }
             }

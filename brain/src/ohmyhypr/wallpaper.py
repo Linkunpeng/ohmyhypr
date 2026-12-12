@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import urllib.parse
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
 
@@ -22,25 +23,26 @@ def image_path(value: str) -> Path:
     return Path(value).expanduser().resolve()
 
 
-def set_wallpaper(value: str, fit: str | None = None, screen: str | None = None) -> dict[str, Any]:
+def set_wallpaper(value: str, fit: str | None = None, screen: str | None = None,
+                  *, preview: bool = False) -> dict[str, Any]:
     path = image_path(value)
     if screen and screen not in {m["name"] for m in monitors()}:
         raise WallpaperError(f"screen is not connected: {screen}")
-    with theme.state_lock():
+    with nullcontext() if preview else theme.state_lock():
         t = theme.current() or theme.resolve(theme.DEFAULT_ID)
         try:
-            colors = palette.extract(path, t["meta"]["dark"], t["palette"]["opacity"])
+            palette.follow(t, path)
         except palette.PaletteError as e:
             raise WallpaperError(str(e)) from e
-        selected = {"path": str(path), "fit": fit or t["wallpaper"].get("fit", "cover")}
+        previous = t.get("wallpapers", {}).get(screen, t["wallpaper"])
+        selected = {"path": str(path), "fit": fit or previous.get("fit", "cover")}
         if screen:
             t.setdefault("wallpapers", {})[screen] = selected
         else:
             t["wallpaper"] = selected
             t.pop("wallpapers", None)
-        t["palette_wallpaper"] = str(path)
-        t["palette"] = colors
-        t["palette_source"] = "wallpaper"
+        if preview:
+            return theme.shell_view(t)
         report = theme.publish(t)
     report["wallpaper"] = str(path)
     report["screen"] = screen or "all"

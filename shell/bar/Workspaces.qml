@@ -68,7 +68,7 @@ Rectangle {
                     anchors.leftMargin: 1
                     anchors.rightMargin: 1
                     radius: mouse.containsMouse ? 10 : height / 2
-                    color: "black"
+                    color: Theme.bgSolid
                     visible: button.active
                 }
 
@@ -76,7 +76,7 @@ Rectangle {
                     id: label
                     anchors.centerIn: parent
                     text: button.modelData + " " + (root.glyphs[button.modelData] ?? []).join(" ")
-                    color: button.active || mouse.containsMouse ? BarStyle.gold : button.urgent ? "#11111b" : BarStyle.inactive
+                    color: button.active || mouse.containsMouse ? BarStyle.gold : button.urgent ? Theme.urgent : BarStyle.inactive
                     font.family: BarStyle.font
                     font.pixelSize: BarStyle.fontSize
                     font.bold: true

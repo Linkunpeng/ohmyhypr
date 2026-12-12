@@ -78,14 +78,22 @@ def cmd_theme(args: argparse.Namespace) -> int:
         if args.theme_cmd == "current":
             print((theme.current() or {}).get("id", ""))
             return 0
-        target = args.id if args.theme_cmd == "apply" else None
-        if target is None:
+        if args.theme_cmd == "next":
             ids = theme.available()
             cur = (theme.current() or {}).get("id")
             target = ids[(ids.index(cur) + 1) % len(ids)] if cur in ids else ids[0]
-        report = theme.apply(target)
+            report = theme.apply(target)
+        else:
+            keys = ("animation", "workspace", "duration", "mode", "accent", "saturation", "contrast")
+            options = {k: getattr(args, k) for k in keys if getattr(args, k) is not None}
+            if args.theme_cmd == "preview":
+                print(json.dumps(theme.preview(args.id, full=args.full, **options), ensure_ascii=False))
+                return 0
+            if not args.id and not options:
+                raise theme.ThemeError("choose a style or supply an appearance option")
+            report = theme.apply(args.id, full=args.full, **options)
         return _appearance_report(report)
-    except theme.ThemeError as e:
+    except (theme.ThemeError, OSError, ValueError) as e:
         print(f"omh: {e}", file=sys.stderr)
         return 1
 
@@ -110,13 +118,24 @@ def main(argv: list[str] | None = None) -> int:
     p_theme = sub.add_parser("theme", help="list / apply desktop themes")
     th = p_theme.add_subparsers(dest="theme_cmd", required=True)
     th.add_parser("list", help="available themes").add_argument("--json", action="store_true")
-    th.add_parser("apply", help="switch everything to a theme").add_argument("id")
+    for name, help_text in (("preview", "read-only JSON preview"), ("apply", "save appearance")):
+        change = th.add_parser(name, help=help_text)
+        change.add_argument("id", nargs="?", help="style id; omit to adjust the active appearance")
+        change.add_argument("--full", action="store_true", help="also replace wallpapers and colors")
+        change.add_argument("--mode", choices=["auto", "dark", "light"])
+        change.add_argument("--accent", help="auto, alternate or #RRGGBB")
+        change.add_argument("--saturation", type=int, help="wallpaper saturation percent (0..200)")
+        change.add_argument("--contrast", type=int, help="text contrast boost (100..160)")
+        change.add_argument("--animation", choices=["smooth", "snappy", "none"])
+        change.add_argument("--workspace", choices=["inherit", "smooth", "snappy", "none"])
+        change.add_argument("--duration", type=int, help="shell animation duration percent (0..200)")
     th.add_parser("current", help="print the applied theme id")
     th.add_parser("next", help="cycle to the next theme")
 
     p_wallpaper = sub.add_parser("wallpaper", help="set or inspect the wallpaper")
     wp = p_wallpaper.add_subparsers(dest="wallpaper_cmd", required=True)
     wp_set = wp.add_parser("set", help="set an image and derive desktop colors")
+    wp_set.add_argument("--preview", action="store_true", help="preview without saving")
     wp_set.add_argument("path", help="local image path or file URL")
     wp_set.add_argument("--screen", help="target monitor name; omitted means all screens")
     wp_list = wp.add_parser("list", help="list configured wallpaper directory as JSON")
@@ -207,11 +226,12 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.cmd == "wallpaper":
             if args.wallpaper_cmd == "set":
-                return _appearance_report(wallpaper.set_wallpaper(args.path, args.fit, args.screen))
+                result = wallpaper.set_wallpaper(args.path, args.fit, args.screen, preview=args.preview)
+                return _appearance_report(result)
             elif args.wallpaper_cmd == "list":
                 print(json.dumps(wallpaper.catalog(cfg, args.screen), ensure_ascii=False))
             elif args.wallpaper_cmd == "reset":
-                return _appearance_report(theme.apply((theme.current() or {}).get("id", theme.DEFAULT_ID)))
+                return _appearance_report(theme.reset_wallpaper())
             else:
                 print(json.dumps((theme.current() or {}).get("wallpaper", {}), ensure_ascii=False))
             return 0

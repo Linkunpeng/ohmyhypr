@@ -12,7 +12,9 @@ Singleton {
 
     readonly property string statePath: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/ohmyhypr/theme.json"
 
-    property var data: ({})
+    property var savedData: ({})
+    property var previewData: null
+    readonly property var data: previewData ?? savedData
     readonly property var palette: data.palette ?? ({})
     readonly property var shape: data.shape ?? ({})
     readonly property var fontSpec: data.font ?? ({})
@@ -23,7 +25,7 @@ Singleton {
     readonly property string wallpaper: data.wallpaper?.path ?? ""
     readonly property string wallpaperFit: data.wallpaper?.fit ?? "cover"
 
-    property color bg: withAlpha(palette.bg ?? "#181926", palette.opacity ?? 0.78)
+    property color bg: withAlpha(palette.bg ?? "#181926", data.effects?.panel_opacity ?? palette.opacity ?? 0.78)
     property color bgSolid: palette.bg ?? "#181926"
     property color surface: withAlpha(palette.surface ?? "#24273a", 0.9)
     property color fg: palette.fg ?? "#cad3f5"
@@ -32,13 +34,15 @@ Singleton {
     property color accentAlt: palette.accent_alt ?? "#c6a0f6"
     property color urgent: palette.urgent ?? "#ed8796"
 
-    Behavior on bg { ColorAnimation { duration: root.duration(450) } }
-    Behavior on bgSolid { ColorAnimation { duration: root.duration(450) } }
-    Behavior on surface { ColorAnimation { duration: root.duration(450) } }
-    Behavior on fg { ColorAnimation { duration: root.duration(450) } }
-    Behavior on muted { ColorAnimation { duration: root.duration(450) } }
-    Behavior on accent { ColorAnimation { duration: root.duration(450) } }
-    Behavior on accentAlt { ColorAnimation { duration: root.duration(450) } }
+    // Crossfading opposing light/dark palettes makes text disappear at the midpoint.
+    readonly property bool animatePalette: !previewData && !Omh.themePickerOpen && !Omh.wallpaperPickerOpen
+    Behavior on bg { enabled: root.animatePalette; ColorAnimation { duration: root.duration(450) } }
+    Behavior on bgSolid { enabled: root.animatePalette; ColorAnimation { duration: root.duration(450) } }
+    Behavior on surface { enabled: root.animatePalette; ColorAnimation { duration: root.duration(450) } }
+    Behavior on fg { enabled: root.animatePalette; ColorAnimation { duration: root.duration(450) } }
+    Behavior on muted { enabled: root.animatePalette; ColorAnimation { duration: root.duration(450) } }
+    Behavior on accent { enabled: root.animatePalette; ColorAnimation { duration: root.duration(450) } }
+    Behavior on accentAlt { enabled: root.animatePalette; ColorAnimation { duration: root.duration(450) } }
 
     readonly property int panelPadding: data.spacing?.panel ?? 18
     readonly property int sectionGap: data.spacing?.section ?? 12
@@ -67,13 +71,16 @@ Singleton {
         return Qt.rgba(q.r, q.g, q.b, a);
     }
 
+    function reloadSaved(): void { stateFile.reload(); }
+
     FileView {
+        id: stateFile
         path: root.statePath
         watchChanges: true
         onFileChanged: reload()
         onLoaded: {
             try {
-                root.data = JSON.parse(text());
+                root.savedData = JSON.parse(text());
             } catch (e) {
                 console.warn("theme.json:", e);
             }

@@ -13,6 +13,8 @@ Singleton {
     property bool omniboxOpen: false
     property bool themePickerOpen: false
     property bool wallpaperPickerOpen: false
+    onThemePickerOpenChanged: if (themePickerOpen) wallpaperPickerOpen = false
+    onWallpaperPickerOpenChanged: if (wallpaperPickerOpen) themePickerOpen = false
     property bool barHidden: false
     property bool shortcutGuideOpen: false
     property string wallpaperTargetScreen: ""

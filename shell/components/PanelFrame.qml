@@ -11,8 +11,8 @@ Rectangle {
     signal dismissed()
 
     focus: true
-    color: design.bgSolid
-    radius: Math.max(10, design.radius)
+    color: design.bg ?? design.bgSolid
+    radius: design.radius
     border.width: 1
     border.color: design.accent
     Keys.onEscapePressed: dismissed()

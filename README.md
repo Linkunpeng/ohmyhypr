@@ -9,7 +9,7 @@ ohmyhypr 是一套从零开始的 Hyprland 配置，包含以下部分：
 | Compositor | `hypr/` | Hyprland 0.56 **Lua** 配置 | 窗口管理、绑定、事件钩子 |
 | Shell | `shell/` | Quickshell (QML) | bar、Omnibox、AI 面板、审批弹窗 |
 | Brain | `brain/` | Python (uv) · `omh` | 桌面上下文、兼容 API 模型接入、桌面工具 / MCP |
-| Themes | `themes/` | TOML → `omh theme apply` | 一键切换壁纸 / 配色 / 形状 / bar |
+| Themes | `themes/` | TOML → `omh theme apply` | 风格独立切换，配色跟随壁纸 |
 
 设计原则：**隐私优先**（桌面上下文默认不发送）、**AI 不阻塞基础操作**、
 **Human-in-the-loop**、**配置即代码**。完整想法见 [docs/brainstorm.md](docs/brainstorm.md)。
@@ -57,7 +57,7 @@ AI 配置：复制 [config/ohmyhypr.example.toml](config/ohmyhypr.example.toml) 
 | `Super+.` | 对选中文本：翻译 / 解释 / 润色 | 规划中 |
 | `Super+A` | AI Sidebar | 规划中 |
 | 按住 `Super+V` | 语音 push-to-talk | 规划中 |
-| `Super+Shift+T` / `Super+Alt+T` | 主题面板 / 切到下一个主题 | ✅ |
+| `Super+Shift+T` / `Super+Alt+T` | 外观面板（风格、配色、动画） / 切换风格 | ✅ |
 | `Super+Shift+W` / `Alt+L` | 选择壁纸 / 锁屏 | ✅ |
 | `Super+Return` / `Q` / `F` / `T` | 终端 / 关闭 / 全屏 / 浮动 | ✅ |
 | `Super+R` | 在终端中打开 Ranger | ✅ |

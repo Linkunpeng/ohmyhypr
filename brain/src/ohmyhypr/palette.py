@@ -88,13 +88,19 @@ def _bar_opacity(histogram: Counter, background: tuple[int, int, int], foregroun
 
 
 def from_pixels(data: bytes, dark: bool = True, opacity: float = 0.78,
-                bar_data: bytes | None = None) -> dict[str, Any]:
+                bar_data: bytes | None = None, *, preferences=None) -> dict[str, Any]:
     """bar_data: the pixels the bar sits on (defaults to the whole image)."""
     if not data or len(data) % 3:
         raise PaletteError("image produced no valid RGB pixels")
     histogram = _histogram(data)
     bar_histogram = _histogram(bar_data) if bar_data and not len(bar_data) % 3 else histogram
     dominant = histogram.most_common(1)[0][0]
+    prefs = preferences or {}
+    mode = prefs.get("mode")
+    if mode == "auto":
+        dark = sum(_luminance(c) * n for c, n in histogram.items()) / histogram.total() < 0.4
+    elif mode in ("light", "dark"):
+        dark = mode == "dark"
     candidates = []
     for rgb, count in histogram.items():
         hue, saturation, value = colorsys.rgb_to_hsv(*(v / 255 for v in rgb))
@@ -104,10 +110,23 @@ def from_pixels(data: bytes, dark: bool = True, opacity: float = 0.78,
     seed = candidates[0][2] if candidates else dominant
     hue = candidates[0][1] if candidates else 0.0
     alt = next((rgb for _, h, rgb in candidates if min(abs(h - hue), 1 - abs(h - hue)) >= 0.12), seed)
+
+    def adjust(rgb):
+        h, s, v = colorsys.rgb_to_hsv(*(x / 255 for x in rgb))
+        s = min(1, s * prefs.get("saturation", 100) / 100)
+        return tuple(round(x * 255) for x in colorsys.hsv_to_rgb(h, s, v))
+
+    dominant, seed, alt = map(adjust, (dominant, seed, alt))
+    choice = prefs.get("accent", "auto")
+    if choice == "alternate":
+        seed, alt = alt, seed
+    elif choice != "auto":
+        seed = tuple(bytes.fromhex(choice[1:]))
     bg = _mix(dominant, (0, 0, 0) if dark else (255, 255, 255), 0.87 if dark else 0.91)
     surface = _mix(bg, (255, 255, 255) if dark else (0, 0, 0), 0.09 if dark else 0.06)
-    fg = _readable(_mix(bg, (255, 255, 255) if dark else (0, 0, 0), 0.9), surface, dark)
-    muted = _readable(_mix(bg, fg, 0.62), surface, dark)
+    boost = (prefs.get("contrast", 100) - 100) / 60
+    fg = _readable(_mix(bg, (255, 255, 255) if dark else (0, 0, 0), 0.9 + 0.1 * boost), surface, dark)
+    muted = _readable(_mix(bg, fg, 0.62 + 0.2 * boost), surface, dark)
     accent = _readable(seed, surface, dark)
     accent_alt = _readable(alt, surface, dark)
     return {
@@ -119,7 +138,7 @@ def from_pixels(data: bytes, dark: bool = True, opacity: float = 0.78,
     }
 
 
-def extract(image: Path, dark: bool = True, opacity: float = 0.78) -> dict[str, Any]:
+def extract(image: Path, dark: bool = True, opacity: float = 0.78, *, preferences=None) -> dict[str, Any]:
     if not image.is_file():
         raise PaletteError(f"wallpaper not found: {image}")
     command = ["ffmpeg", "-v", "error", "-nostdin", "-i", str(image), "-frames:v", "1",
@@ -138,7 +157,17 @@ def extract(image: Path, dark: bool = True, opacity: float = 0.78) -> dict[str, 
     # The bar covers ~4% of a screen edge (top or bottom); 3 of 64 rows each side.
     row = 64 * 4
     edges = proc.stdout[:3 * row] + proc.stdout[-3 * row:]
-    return from_pixels(rgb(proc.stdout), dark, opacity, rgb(edges))
+    return from_pixels(rgb(proc.stdout), dark, opacity, rgb(edges), preferences=preferences)
+
+
+def follow(t: dict, image: Path) -> None:
+    """One global palette follows the last wallpaper chosen, including per-output changes."""
+    colors = extract(image, t["meta"]["dark"], t["palette"]["opacity"],
+                     preferences=t.get("color_preferences"))
+    t["palette"] = colors
+    t["palette_wallpaper"] = str(image)
+    t["palette_source"] = "wallpaper"
+    t["meta"]["dark"] = _luminance(tuple(bytes.fromhex(colors["bg"][1:]))) < 0.4
 
 
 def current() -> dict[str, Any] | None:

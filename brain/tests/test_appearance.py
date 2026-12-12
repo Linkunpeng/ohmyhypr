@@ -23,6 +23,14 @@ class PaletteTests(unittest.TestCase):
                 self.assertGreaterEqual(palette.contrast(rgb(colors[key]), rgb(colors["surface"])), 4.49, key)
             self.assertEqual(colors["border_active"], colors["accent"])
 
+    def test_auto_brightness_and_accent_contrast(self):
+        for value, dark in [(15, True), (245, False)]:
+            result = palette.from_pixels(bytes([value] * 300), preferences={
+                "mode": "auto", "accent": "#ff0000", "contrast": 160,
+            })
+            self.assertEqual(rgb(result["bg"])[0] < 128, dark)
+            self.assertGreaterEqual(palette.contrast(rgb(result["accent"]), rgb(result["surface"])), 4.49)
+
     def test_invalid_pixels_fail(self):
         with self.assertRaises(palette.PaletteError):
             palette.from_pixels(b'')
@@ -80,6 +88,87 @@ class AppearanceTests(unittest.TestCase):
         self.assertEqual(standalone["colors"], after["palette"])
         self.assertEqual(standalone["rev"], after["rev"])
         self.assertIn(after["palette"]["accent"][1:] + "ff", paths.THEME_LUA.read_text())
+
+    def test_preview_matches_apply_without_publishing_or_running_hooks(self):
+        fixture = theme.find("test-theme")
+        fixture.write_text(f'[wallpaper]\npath = "{self.image}"\n[hooks]\napply = ["example"]\n')
+        colors = palette.from_pixels(bytes([35, 100, 160] * 64))
+        with patch.object(palette, "extract", return_value=colors), patch.object(
+            theme.subprocess, "run"
+        ) as run:
+            result = theme.preview("test-theme")
+            run.assert_not_called()
+            self.assertNotIn("hooks", result)
+            for path in (paths.THEME_JSON, paths.THEME_LUA, paths.PALETTE_JSON):
+                self.assertFalse(path.exists())
+            run.return_value.returncode = 0
+            theme.apply("test-theme")
+            run.assert_called_once()
+        self.assertEqual(result["palette_source"], "wallpaper")
+        self.assertEqual(result["palette"], theme.current()["palette"])
+
+    def test_style_keeps_all_wallpapers_and_palette_even_when_file_is_missing(self):
+        theme.apply("test-theme")
+        with patch.object(wallpaper, "monitors", return_value=[{"name": "A"}]), \
+                patch.object(palette, "extract", return_value=palette.from_pixels(b"abc")):
+            wallpaper.set_wallpaper(str(self.image), "contain", "A")
+        before = theme.current()
+        self.image.unlink()
+        with patch.object(palette, "extract", side_effect=AssertionError("unexpected extraction")):
+            candidate = theme.preview("glass")
+            theme.apply("glass")
+        after = theme.current()
+        for key in ("wallpaper", "wallpapers", "palette", "palette_source"):
+            self.assertEqual(candidate[key], before[key])
+            self.assertEqual(after[key], before[key])
+        self.assertEqual(after["palette_wallpaper"], before["palette_wallpaper"])
+        self.assertEqual(after["shape"]["radius"], 18)
+        self.assertEqual(after["effects"]["panel_opacity"], 0.65)
+        self.assertEqual(after["meta"]["dark"], before["meta"]["dark"])
+        self.assertNotIn("wallpapers", theme.preview("test-theme", full=True))
+        theme.apply("test-theme", full=True)
+        self.assertNotIn("wallpapers", theme.current())
+
+    def test_adjust_motion_without_a_theme_file(self):
+        theme.apply("test-theme")
+        before = theme.current()
+        theme.find("test-theme").unlink()
+        theme.apply(None, duration=45, animation="snappy", workspace="none")
+        now = theme.current()
+        for key in ("palette", "shape", "wallpaper", "id"):
+            self.assertEqual(now[key], before[key])
+        self.assertEqual(now["motion"]["percent"], 45)
+        self.assertEqual(now["effects"]["workspace"], "none")
+        self.assertEqual(now["effects"]["animation"], "snappy")
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg required")
+    def test_wallpaper_preview_preferences_and_reset(self):
+        theme.apply("test-theme")
+        original = theme.current()
+        with patch.object(theme, "state_lock", side_effect=AssertionError("preview must not write")):
+            candidate = wallpaper.set_wallpaper(str(self.image), preview=True)
+        self.assertEqual(original, theme.current())
+        wallpaper.set_wallpaper(str(self.image))
+        self.assertEqual(candidate["palette"], theme.current()["palette"])
+        theme.apply(None, mode="light", saturation=0, contrast=130)
+        state = theme.current()
+        self.assertFalse(state["meta"]["dark"])
+        self.assertEqual(len(set(rgb(state["palette"]["accent"]))), 1)
+        wallpaper.set_wallpaper(str(self.image))
+        self.assertEqual(theme.current()["palette"], state["palette"])
+        self.assertEqual(theme.current()["shape"], original["shape"])
+        theme.apply(None, duration=50)
+        theme.reset_wallpaper()
+        self.assertEqual(theme.current()["motion"]["percent"], 50)
+        self.assertEqual(theme.current()["wallpaper"], original["wallpaper"])
+
+    def test_bad_color_settings_do_not_publish(self):
+        theme.apply("test-theme")
+        before = theme.current()
+        for edits in (dict(saturation=-1), dict(contrast=300), dict(accent="bad"), dict(duration=-2)):
+            with self.assertRaises(theme.ThemeError):
+                theme.apply(None, **edits)
+        self.assertEqual(theme.current(), before)
 
     def test_lock_uses_blurred_desktop_background(self):
         config = lockscreen.lock_config()

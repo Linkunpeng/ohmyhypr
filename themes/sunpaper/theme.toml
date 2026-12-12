@@ -1,0 +1,36 @@
+[meta]
+name = "晴笺 Sun Paper"
+description = "暖白纸色、松石绿和陶土红，搭配紧凑圆角控件"
+dark = false
+
+[palette]
+bg = "#fff9ed"
+surface = "#f1eadd"
+fg = "#213733"
+muted = "#58645c"
+accent = "#126456"
+accent_alt = "#a14b30"
+urgent = "#ac283d"
+border_inactive = "#b4bdb5"
+opacity = 0.96
+
+[shape]
+radius = 10
+gaps_in = 4
+gaps_out = 8
+widget = "rounded"
+
+[font]
+ui = "Noto Sans CJK SC"
+
+[controls]
+radius = 6
+height = 28
+
+[spacing]
+panel = 16
+section = 10
+item = 6
+
+[motion]
+percent = 80
