@@ -4,7 +4,12 @@
 
 [ai]
 default_provider = "openai"
-include_context = false  # opt in to sending desktop context, including clipboard for `omh ask`
+include_context = false  # CLI only. The shell always asks per request.
+# context_provider = "my_server"  # prefer this provider for desktop data
+
+# A GPU Keeper lease is mandatory for model endpoints on loopback.
+# [gpu_keeper]
+# url = "http://127.0.0.1:6101"
 
 [providers.openai]
 type = "openai"

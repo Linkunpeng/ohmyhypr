@@ -20,13 +20,18 @@ def _run(*args: str) -> str:
         out = subprocess.run(["hyprctl", *args], capture_output=True, text=True, timeout=5)
     except FileNotFoundError as e:
         raise HyprError("hyprctl not found") from e
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise HyprError("hyprctl unavailable or timed out") from e
     if out.returncode != 0:
         raise HyprError(out.stderr.strip() or out.stdout.strip())
     return out.stdout
 
 
 def query(what: str) -> Any:
-    return json.loads(_run("-j", what))
+    try:
+        return json.loads(_run("-j", what))
+    except ValueError as exc:
+        raise HyprError("invalid hyprctl response") from exc
 
 
 def active_window() -> dict[str, Any] | None:

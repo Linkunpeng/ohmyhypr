@@ -41,7 +41,6 @@
 | AI 问答 | 已配置并可访问的 OpenAI / Anthropic 兼容 HTTP API、模型和按需提供的密钥 | 未配置或服务不可达时问答不可用；默认不附带桌面上下文 | [providers.py](../brain/src/ohmyhypr/providers.py)、[配置示例](../config/ohmyhypr.example.toml) |
 
 连接菜单交互终端使用 `OHMYHYPR_TERMINAL`，未设置时回退到 `kitty`；它与 `local.lua` 的终端设置不是同一个配置入口。
-本地 AI 服务的 GPU 租约属于服务部署环境；在本机共享 GPU 时应遵循仓库的 GPU Keeper 要求。
 
 ## 构建、验证与预留
 
@@ -94,3 +93,5 @@ Quickshell 运行时类型产生的警告不阻塞。导航测试使用 offscree
 配置接管与回滚脚本 `scripts/switch.sh` 使用 util-linux 的 `flock` 和 GNU coreutils 的 `mktemp`、`cp -a`、`mv -T`，用于串行切换、备份链接和在同一目录替换入口。仅手动切换时需要。
 
 可选的 `make verify-shell` 用 Qt 6 的 `qml`、`QtWayland.Compositor`、`QtWayland.Compositor.XdgShell`、`dbus-run-session` 和 `qs` 在独立运行目录编译 Shell 的完整组件树。它使用软件渲染的离屏输出和临时会话总线，不启动真实桌面组件。`make bench-preview` 使用 Python 标准库和 ffmpeg 测量预览开销。
+
+Omnibox 本地检索使用 Quickshell DesktopEntries 和 Hyprland 的 Wayland 窗口对象。选择内容时才按授权范围调用 `hyprctl` 和 `wl-paste`。回环地址的模型调用依赖 GPU Keeper，可用 `[gpu_keeper] url` 选择租约服务，缺失时本机推理停止。外部提供商不需要此服务。

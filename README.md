@@ -27,7 +27,8 @@ bin/omh theme apply moonlantern     # 一键换主题（bin/omh 直接从仓库�
 omh ctx            # 当前桌面上下文（JSON）
 omh ask "这段报错什么意思"          # 默认提供商，不附带桌面上下文
 omh ask --provider anthropic "帮我设计一个方案"
-omh ask --context "看看我的桌面"     # 显式附带桌面上下文（含剪贴板）
+omh ask --windows "看看我的窗口"     # 只附带窗口与工作区
+omh ask --selection "翻译选中的内容"   # 只附带主选区
 ```
 
 机器相关设置（显示器、显卡环境变量）：复制 `hypr/lua/omh/local.example.lua` 到 `local.lua`。
@@ -38,12 +39,11 @@ AI 配置：复制 [config/ohmyhypr.example.toml](config/ohmyhypr.example.toml) 
 自建服务同样使用其兼容 API 地址，不依赖特定模型服务或 Claude CLI。
 使用 `api_key_env` 时，环境变量必须在启动桌面 shell 的会话中可用。
 
-桌面上下文默认关闭；`--context` 或 `[ai] include_context = true` 会启用，
-`--no-context` 可对单次提问关闭。
-旧版 `[local]`、`[cloud]`、`[router]` 配置及
-`--local` / `--cloud` 选项已由新的提供商配置和 `--provider` 取代。
-本项目不再管理推理服务的 GPU 租约；在本机共享 GPU 的环境中，使用 LocalAI 前需由
-服务部署环境确保 GPU Keeper 租约已持有。
+默认只发问题。CLI 可单独加 `--windows`、`--selection`、`--clipboard`，也可用 `--context` 附带三项。
+`[ai] include_context = true` 仅影响 CLI 的默认选择，`--no-context` 可关闭默认采集。
+有桌面内容时优先选择 `[ai] context_provider` 或可用的本机配置，发往远端需明确加 `--allow-remote-context`。
+本机回环地址的推理服务必须先取得 GPU Keeper 租约，默认连接本机 6101 端口。
+租约失败会提示重试，不自动转发。详见 [Omnibox](docs/omnibox.md)。
 
 ## 快捷键
 
@@ -52,7 +52,7 @@ AI 配置：复制 [config/ohmyhypr.example.toml](config/ohmyhypr.example.toml) 
 | `Alt+K` | 全部快捷键速查表 | ✅ |
 | `Alt+B` | 显示 / 隐藏状态栏 | ✅ |
 | `Alt+P` | 电源菜单，确认后关机或重启 | ✅ |
-| `Super+Space` | Omnibox：问任何事 / 让桌面做事 | 雏形 |
+| `Super+Space` | Omnibox：本地检索、桌面命令、计算、AI 问答 | ✅ |
 | `Super+Shift+S` | 冻结画面 → 框选截图 → Satty 标注 / 复制 / 保存 | ✅ |
 | `Super+.` | 对选中文本：翻译 / 解释 / 润色 | 规划中 |
 | `Super+A` | AI Sidebar | 规划中 |

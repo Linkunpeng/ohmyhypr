@@ -122,3 +122,5 @@ DeepSeek 官方余额支持[按需复用 DSH 配置](appearance.md#deepseek-官�
 状态栏启动时用 `bin/omh bar-config` 读取配置中通过校验的模块列表。编辑 `[bar]` 后在仓库根目录运行 `qs -p "$PWD/shell" ipc call bar reload` 可单独重读布局，校验失败会保留上一次生效的配置。布局示例见[状态栏](bar.md)。
 
 开发检查可选用 `make verify-shell`，通过 Qt Wayland Compositor 和私有 D-Bus 会话运行 Quickshell 组件编译检查。此检查覆盖类型解析，不验证交互或合成器实际显示效果。
+
+[Omnibox](omnibox.md) 在 Shell 内使用 DesktopEntries、Hyprland 窗口列表和本地算术解析器。模型调用经 `assistant.py` 选择提供商，回环地址使用 `gpu_keeper.py` 获取、续订和释放 GPU Keeper 租约。可用 `bin/omh ai-info` 检查公开的提供商信息。
