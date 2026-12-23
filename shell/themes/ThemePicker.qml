@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
 import Quickshell
-import Quickshell.Io
 import Quickshell.Wayland
 import "../services"
 import "../components"
@@ -54,7 +53,8 @@ PanelWindow {
     }
     function refresh(): void {
         problem = selectedStyle?.error ? "风格配置无效" : "";
-        preview.request(changed && !problem ? command("preview") : []);
+        if (changed && !problem) preview.request(command("preview"), command("apply"));
+        else preview.request([]);
     }
     function select(index: int): void {
         if (!visible || preview.saving || !themes[index] || index === selected) return;
@@ -75,7 +75,7 @@ PanelWindow {
         refresh();
     }
     function closePicker(): void { if (!preview.saving) Omh.themePickerOpen = false; }
-    function apply(): void { if (save.enabled) preview.save(command("apply")); }
+    function apply(): void { if (save.enabled) preview.save(); }
 
     onVisibleChanged: {
         tab = 0;
@@ -84,7 +84,7 @@ PanelWindow {
         themes = [];
         reset();
         if (visible) {
-            list.running = true;
+            preview.list(["theme", "list", "--json"]);
             keys.forceActiveFocus();
         }
     }
@@ -94,16 +94,9 @@ PanelWindow {
         active: root.visible
         onSaved: Omh.themePickerOpen = false
         onCandidateChanged: if (candidate && root.tab === 2) Qt.callLater(() => transition.restart())
-    }
-    Process {
-        id: list
-        command: [Omh.omh, "theme", "list", "--json"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                if (!root.visible) return;
-                try { root.themes = JSON.parse(text); }
-                catch (_) { root.problem = "无法读取风格列表"; }
-            }
+        onListed: data => {
+            if (Array.isArray(data)) root.themes = data;
+            else root.problem = "无法读取风格列表";
         }
     }
 
@@ -348,7 +341,7 @@ PanelWindow {
             PanelStatus {
                 Layout.fillWidth: true
                 design: Theme
-                loading: list.running || preview.loading || preview.saving
+                loading: preview.scanning || preview.loading || preview.saving
                 loadingText: preview.saving ? (preview.needsSync ? "正在同步…" : "正在保存…") : "正在预览…"
                 errorText: root.problem || preview.error
                 detail: preview.candidate?.warning ? "默认壁纸不可用，完整预设将使用备用色板"
@@ -380,7 +373,7 @@ PanelWindow {
                     id: save
                     text: preview.needsSync ? "重试同步" : "应用"
                     chosen: true
-                    enabled: !preview.comparing && !preview.loading && !root.problem && (preview.needsSync || !!preview.candidate)
+                    enabled: !preview.comparing && !preview.scanning && !root.problem && !!preview.pending
                     onClicked: root.apply()
                 }
             }

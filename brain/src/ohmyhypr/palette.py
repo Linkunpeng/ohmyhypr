@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import colorsys
+import hashlib
 import json
 import math
+import os
 import re
+import stat
 import subprocess
+import tempfile
 from collections import Counter
 from pathlib import Path
 from typing import Any
@@ -138,9 +142,54 @@ def from_pixels(data: bytes, dark: bool = True, opacity: float = 0.78,
     }
 
 
-def extract(image: Path, dark: bool = True, opacity: float = 0.78, *, preferences=None) -> dict[str, Any]:
+SAMPLE_SIZE = 64 * 64 * 4
+CACHE_LIMIT = 32
+
+
+def _sample_path(image: Path) -> Path | None:
+    runtime = os.environ.get("XDG_RUNTIME_DIR")
+    if not runtime:
+        return None
+    try:
+        folder = Path(runtime) / "ohmyhypr-samples-v1"
+        folder.mkdir(mode=0o700, exist_ok=True)
+        info = folder.lstat()
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+            return None
+        st = image.stat()
+        version = (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+        key = hashlib.blake2s(repr(version).encode()).hexdigest()
+        return folder / (key + ".rgba")
+    except OSError:
+        return None
+
+
+def _remember(path: Path, sample: bytes) -> None:
+    # Temporary files and completed samples stay in the private runtime directory.
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
+        try:
+            tmp.write(sample)
+            tmp.flush()
+            os.replace(tmp.name, path)
+        finally:
+            Path(tmp.name).unlink(missing_ok=True)
+    files = sorted(path.parent.glob("*.rgba"), key=lambda p: p.stat().st_mtime_ns)
+    for old in files[:-CACHE_LIMIT]:
+        old.unlink(missing_ok=True)
+
+
+def _sample(image: Path) -> bytes:
     if not image.is_file():
         raise PaletteError(f"wallpaper not found: {image}")
+    path = _sample_path(image)
+    if path is not None:
+        try:
+            with path.open("rb") as stream:
+                sample = stream.read(SAMPLE_SIZE + 1)
+            if len(sample) == SAMPLE_SIZE:
+                return sample
+        except OSError:
+            pass
     command = ["ffmpeg", "-v", "error", "-nostdin", "-i", str(image), "-frames:v", "1",
                "-vf", "scale=64:64,format=rgba", "-f", "rawvideo", "pipe:1"]
     try:
@@ -149,15 +198,25 @@ def extract(image: Path, dark: bool = True, opacity: float = 0.78, *, preference
         raise PaletteError("ffmpeg is required for wallpaper color extraction") from e
     except subprocess.TimeoutExpired as e:
         raise PaletteError("wallpaper color extraction timed out") from e
-    if proc.returncode or len(proc.stdout) != 64 * 64 * 4:
+    if proc.returncode or len(proc.stdout) != SAMPLE_SIZE:
         raise PaletteError("could not decode wallpaper as an image")
+    if path and _sample_path(image) == path:
+        try:
+            _remember(path, proc.stdout)
+        except OSError:
+            pass  # An unavailable or full cache must not prevent the preview.
+    return proc.stdout
+
+
+def extract(image: Path, dark: bool = True, opacity: float = 0.78, *, preferences=None) -> dict[str, Any]:
+    sample = _sample(image)
     # Transparent pixels are not visible on the desktop and should not bias the palette.
     def rgb(raw: bytes) -> bytes:
         return b"".join(raw[i:i + 3] for i in range(0, len(raw), 4) if raw[i + 3] >= 128)
     # The bar covers ~4% of a screen edge (top or bottom); 3 of 64 rows each side.
     row = 64 * 4
-    edges = proc.stdout[:3 * row] + proc.stdout[-3 * row:]
-    return from_pixels(rgb(proc.stdout), dark, opacity, rgb(edges), preferences=preferences)
+    edges = sample[:3 * row] + sample[-3 * row:]
+    return from_pixels(rgb(sample), dark, opacity, rgb(edges), preferences=preferences)
 
 
 def follow(t: dict, image: Path) -> None:

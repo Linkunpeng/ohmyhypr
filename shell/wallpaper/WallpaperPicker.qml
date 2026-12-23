@@ -2,11 +2,11 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Io
 import Quickshell.Wayland
 import "../services"
 import "../components"
 import "../services/Navigation.js" as Nav
+import "../components/Appearance.js" as Appearance
 
 PanelWindow {
     id: root
@@ -22,15 +22,20 @@ PanelWindow {
     property var images: []
     property string directory: ""
     readonly property string targetScreen: Omh.wallpaperTargetScreen
+    readonly property bool connected: !!targetScreen && Quickshell.screens.some(s => s.name === targetScreen)
+    readonly property bool selectable: visible && connected && !request.saving && !request.scanning && images.length > 0
     property string error: ""
 
     function refresh(): void {
-        error = "";
+        if (request.saving) return;
+        error = connected ? "" : "目标屏幕已断开，请重新打开壁纸面板";
+        images = [];
+        directory = "";
         chosen = -1;
-        request.request([]);
-        scan.command = [Omh.omh, "wallpaper", "list", "--screen", targetScreen];
-        scan.running = true;
+        request.list(connected ? ["wallpaper", "list", "--screen", targetScreen] : []);
     }
+    onConnectedChanged: if (visible) refresh()
+    onTargetScreenChanged: if (visible) refresh()
     property string fit: ""
     property bool allScreens: false
     property int chosen: -1
@@ -43,20 +48,31 @@ PanelWindow {
         return command;
     }
     function choose(index: int): void {
-        if (!visible || !targetScreen || request.saving || !images[index]) return;
+        if (!selectable || !images[index]) return;
         chosen = index;
         error = "";
-        request.request([...args(), "--preview"]);
+        const command = args();
+        request.request([...command, "--preview"], command);
     }
     function apply(): void {
-        if (request.saving || !targetScreen || !images[grid.currentIndex]) return;
+        if (!selectable || !images[grid.currentIndex] || request.comparing) return;
         if (chosen !== grid.currentIndex) choose(grid.currentIndex);
-        request.save(args());
+        request.save();
     }
     AppearanceRequest {
         id: request
         active: root.visible
         onSaved: Omh.wallpaperPickerOpen = false
+        onListed: data => {
+            if (!Appearance.validCatalog(data, root.targetScreen)) {
+                root.error = "无法读取目标屏幕的壁纸目录";
+                return;
+            }
+            root.directory = data.directory;
+            root.images = data.items;
+            root.error = data.error || "";
+            grid.currentIndex = root.images.length ? Math.max(0, root.images.findIndex(i => i.current)) : -1;
+        }
     }
     onVisibleChanged: {
         if (visible) {
@@ -69,27 +85,6 @@ PanelWindow {
         }
     }
 
-    Process {
-        id: scan
-        command: [Omh.omh, "wallpaper", "list"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const result = JSON.parse(text);
-                    root.directory = result.directory;
-                    root.images = result.items;
-                    root.error = result.error || "";
-                    grid.currentIndex = Math.max(0, root.images.findIndex(i => i.current));
-                } catch (e) {
-                    root.error = "无法读取壁纸目录";
-                }
-            }
-        }
-        stderr: StdioCollector { id: scanError }
-        onExited: (code, status) => {
-            if (code !== 0) root.error = scanError.text || "无法读取壁纸目录";
-        }
-    }
     MouseArea { anchors.fill: parent; onClicked: if (!request.saving) Omh.wallpaperPickerOpen = false }
     Rectangle {
         anchors.centerIn: parent
@@ -125,13 +120,14 @@ PanelWindow {
                 model: root.images
                 cellWidth: width / Math.max(1, Math.floor(width / 220))
                 cellHeight: 168
-                keyNavigationEnabled: true
+                keyNavigationEnabled: root.selectable
                 focus: true
                 ScrollBar.vertical: ScrollBar {}
                 Keys.onReleased: event => {
                     if (event.key === Qt.Key_Space && !event.isAutoRepeat) request.comparing = false;
                 }
                 Keys.onPressed: event => {
+                    if (!root.selectable) return;
                     if (event.key === Qt.Key_Space) {
                         request.comparing = true;
                         event.accepted = true;
@@ -181,6 +177,7 @@ PanelWindow {
                         }
                         MouseArea {
                             anchors.fill: parent
+                            enabled: root.selectable
                             onClicked: { grid.currentIndex = tile.index; root.choose(tile.index); grid.forceActiveFocus(); }
                             onDoubleClicked: { grid.currentIndex = tile.index; root.apply(); }
                         }
@@ -189,7 +186,7 @@ PanelWindow {
                 Text {
                     anchors.centerIn: parent
                     visible: root.images.length === 0
-                    text: scan.running ? "正在读取壁纸…" : "目录中暂无图片"
+                    text: request.scanning ? "正在读取壁纸…" : "目录中暂无图片"
                     color: Theme.muted
                     font.family: Theme.font
                 }
@@ -216,20 +213,20 @@ PanelWindow {
                 }
                 Button {
                     text: root.fit === "contain" ? "适应" : root.fit === "cover" ? "填充" : root.fit === "center" ? "居中" : "保留比例设置"
-                    enabled: !request.saving && root.images.length > 0
+                    enabled: root.selectable
                     onClicked: {
                         root.fit = ({"": "cover", cover: "contain", contain: "center", center: ""})[root.fit];
                         root.choose(grid.currentIndex);
                         grid.forceActiveFocus();
                     }
                 }
-                Button { text: "刷新"; enabled: !scan.running && !request.saving; onClicked: root.refresh() }
+                Button { text: "刷新"; enabled: !request.scanning && !request.saving; onClicked: root.refresh() }
                 Button {
                     text: root.allScreens ? "全部屏幕" : "当前屏幕"
-                    enabled: !request.saving
+                    enabled: root.selectable
                     onClicked: { root.allScreens = !root.allScreens; root.choose(grid.currentIndex); grid.forceActiveFocus(); }
                 }
-                Button { text: request.needsSync ? "重试同步" : "应用"; enabled: root.images.length > 0 && !request.saving; onClicked: root.apply() }
+                Button { text: request.needsSync ? "重试同步" : "应用"; enabled: root.selectable && !request.comparing; onClicked: root.apply() }
                 Button { text: "关闭"; enabled: !request.saving; onClicked: Omh.wallpaperPickerOpen = false }
             }
         }

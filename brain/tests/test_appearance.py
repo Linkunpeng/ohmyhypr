@@ -63,7 +63,8 @@ class AppearanceTests(unittest.TestCase):
         fixture = root / "config" / "themes" / "test-theme" / "theme.toml"
         fixture.parent.mkdir(parents=True)
         fixture.write_text('[meta]\nname = "Test theme"\n[wallpaper]\npath = ""\n')
-        self.patches = [patch.object(paths, "STATE", root), patch.object(paths, "THEME_JSON", root / "theme.json"),
+        self.patches = [patch.dict(os.environ, XDG_RUNTIME_DIR=str(root)),
+                        patch.object(paths, "STATE", root), patch.object(paths, "THEME_JSON", root / "theme.json"),
                         patch.object(paths, "THEME_LUA", root / "theme.lua"),
                         patch.object(paths, "PALETTE_JSON", root / "palette.json"),
                         patch.object(paths, "CONFIG", root / "config"),
@@ -224,6 +225,38 @@ class AppearanceTests(unittest.TestCase):
         theme.reset_wallpaper()
         self.assertEqual(theme.current()["motion"]["percent"], 50)
         self.assertEqual(theme.current()["wallpaper"], original["wallpaper"])
+
+    def test_preview_fit_save_use_one_sample_and_replace_invalidates(self):
+        theme.apply("test-theme")
+        pixels = b"abc\xff" * (64 * 64)
+        with patch.object(palette.subprocess, "run", return_value=subprocess.CompletedProcess(
+                "ffmpeg", 0, pixels)) as decode:
+            wallpaper.set_wallpaper(str(self.image), preview=True)
+            wallpaper.set_wallpaper(str(self.image), "contain", preview=True)
+            wallpaper.set_wallpaper(str(self.image), "contain")
+            theme.preview(None, mode="light")
+            self.assertEqual(decode.call_count, 1)
+            self.image.write_bytes(b"new")
+            palette.extract(self.image)
+            self.assertEqual(decode.call_count, 2)
+            cache = palette._sample_path(self.image)
+            self.assertEqual(cache.stat().st_mode & 0o777, 0o600)
+            cache.write_bytes(b"truncated")
+            palette.extract(self.image)
+            self.assertEqual(decode.call_count, 3)
+            with patch.dict(os.environ, XDG_RUNTIME_DIR=""):
+                palette.extract(self.image)
+            self.assertEqual(decode.call_count, 4)
+
+    def test_sample_cache_is_bounded(self):
+        with patch.object(palette, "CACHE_LIMIT", 2), patch.object(
+                palette.subprocess, "run", return_value=subprocess.CompletedProcess(
+                    "ffmpeg", 0, b"abc\xff" * (64 * 64))):
+            for i in range(4):
+                self.image.write_bytes(b"x" * i)
+                palette._sample(self.image)
+            cache = palette._sample_path(self.image).parent
+            self.assertEqual(len(list(cache.iterdir())), 2)
 
     def test_bad_color_settings_do_not_publish(self):
         theme.apply("test-theme")
