@@ -38,16 +38,36 @@ Item {
     Component { id: launcher; AppDrawer {} }
     Component { id: power; Power {} }
 
-    component Segment: BarSegment {
-        required property string side
+    // Quickshell may fail to resolve inline types when reloading a running bar.
+    readonly property int boxY: Theme.barBottom ? 0 : BarStyle.marginTop
+
+    BarSegment {
+        id: leftSegment
         design: BarStyle
         modules: root.modules
-        names: root.sections[side]
-        placement: root.arrangement[side]
+        names: root.sections.left
+        placement: root.arrangement.left
         x: BarStyle.marginSide + placement.x
-        y: Theme.barBottom ? 0 : BarStyle.marginTop
+        y: root.boxY
     }
-    Segment { id: leftSegment; side: "left" }
-    Segment { id: centerSegment; side: "center" }
-    Segment { id: rightSegment; side: "right" }
+
+    BarSegment {
+        id: centerSegment
+        design: BarStyle
+        modules: root.modules
+        names: root.sections.center
+        placement: root.arrangement.center
+        x: BarStyle.marginSide + placement.x
+        y: root.boxY
+    }
+
+    BarSegment {
+        id: rightSegment
+        design: BarStyle
+        modules: root.modules
+        names: root.sections.right
+        placement: root.arrangement.right
+        x: BarStyle.marginSide + placement.x
+        y: root.boxY
+    }
 }
