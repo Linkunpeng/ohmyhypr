@@ -7,6 +7,7 @@ import "windowicons.js" as WindowIcons
 // ones per monitor, each labelled with its number and a glyph per window.
 Rectangle {
     id: root
+    readonly property bool compressed: width < implicitWidth
     property HyprlandMonitor monitor
 
     readonly property var ids: {
@@ -29,7 +30,16 @@ Rectangle {
         return byWorkspace;
     }
 
-    implicitWidth: row.implicitWidth + 6
+    function measuredWidth(compact: bool): int {
+        let total = 6;
+        for (const child of row.children)
+            if (child.fullWidth !== undefined)
+                total += compact ? child.smallWidth : child.fullWidth;
+        return Math.ceil(total);
+    }
+
+    readonly property int compactWidth: measuredWidth(true)
+    implicitWidth: measuredWidth(false)
     implicitHeight: BarStyle.moduleHeight
     radius: BarStyle.radius
     color: "transparent"
@@ -53,11 +63,13 @@ Rectangle {
                 property real padding: mouse.containsMouse ? 2 : active ? 8 : 4
 
                 // GTK buttons keep a 1px margin on each side.
-                implicitWidth: label.implicitWidth + padding * 2 + 2
+                readonly property real fullWidth: full.advanceWidth + padding * 2 + 2
+                readonly property real smallWidth: small.advanceWidth + padding * 2 + 2
+                implicitWidth: root.compressed ? smallWidth : fullWidth
                 implicitHeight: BarStyle.moduleHeight - 4
                 Behavior on padding {
                     NumberAnimation {
-                        duration: Theme.duration(300)
+                        duration: BarStyle.transition
                         easing.type: Easing.BezierSpline
                         easing.bezierCurve: [0.55, -0.68, 0.48, 1.682, 1, 1]
                     }
@@ -72,14 +84,18 @@ Rectangle {
                     visible: button.active
                 }
 
+                TextMetrics {
+                    id: full
+                    font: BarStyle.labelFont
+                    text: button.modelData + " " + (root.glyphs[button.modelData] ?? []).join(" ")
+                }
+                TextMetrics { id: small; font: BarStyle.labelFont; text: String(button.modelData) }
                 Text {
                     id: label
                     anchors.centerIn: parent
-                    text: button.modelData + " " + (root.glyphs[button.modelData] ?? []).join(" ")
+                    text: root.compressed ? small.text : full.text
                     color: button.active || mouse.containsMouse ? BarStyle.gold : button.urgent ? Theme.urgent : BarStyle.inactive
-                    font.family: BarStyle.font
-                    font.pixelSize: BarStyle.fontSize
-                    font.bold: true
+                    font: BarStyle.labelFont
                 }
 
                 MouseArea {

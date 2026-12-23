@@ -5,6 +5,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Io
 
 Singleton {
     id: root
@@ -17,6 +18,28 @@ Singleton {
     onThemePickerOpenChanged: if (themePickerOpen) wallpaperPickerOpen = false
     onWallpaperPickerOpenChanged: if (wallpaperPickerOpen) themePickerOpen = false
     property bool barHidden: false
+    property var barLayout: ({})
+    onBarHiddenChanged: if (barHidden) quotaScreen = ""
+
+    Process {
+        id: readBar
+        command: [root.omh, "bar-config"]
+        running: true
+        stdout: StdioCollector { id: layoutJson }
+        onExited: (code, status) => {
+            try {
+                if (code || status) throw new Error();
+                root.barLayout = JSON.parse(layoutJson.text);
+            } catch (_) {
+                console.warn("保留现有状态栏布局，请用 bin/omh bar-config 检查配置");
+            }
+        }
+    }
+    IpcHandler {
+        target: "bar"
+        function reload(): void { if (!readBar.running) readBar.running = true; }
+    }
+
     property bool shortcutGuideOpen: false
     property string wallpaperTargetScreen: ""
 

@@ -33,3 +33,25 @@ def load() -> dict[str, Any]:
         with CONFIG_PATH.open("rb") as f:
             _merge(cfg, tomllib.load(f))
     return cfg
+
+
+BAR_MODULES = {
+    "workspaces", "cava", "media", "title", "notifications", "clock", "quota",
+    "tray", "network", "hardware", "audio", "gpu", "launcher", "power",
+}
+
+
+def bar_layout(cfg: dict[str, Any]) -> dict[str, list[str]]:
+    """Send the shell only its module list, never the entire configuration."""
+    layout = cfg.get("bar", {})
+    if not isinstance(layout, dict):
+        raise ValueError("bar must be a table")
+    seen = set()
+    for section, modules in layout.items():
+        if section not in ("left", "center", "right") or not isinstance(modules, list):
+            raise ValueError("bar.left, bar.center and bar.right must be arrays")
+        for module in modules:
+            if not isinstance(module, str) or module not in BAR_MODULES or module in seen:
+                raise ValueError(f"unknown or repeated module in bar.{section}")
+            seen.add(module)
+    return layout

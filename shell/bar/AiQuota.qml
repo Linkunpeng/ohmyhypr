@@ -50,10 +50,10 @@ Module {
             anchors.centerIn: parent
             width: 32
             height: 26
-            radius: 8
+            radius: Theme.buttonRadius
             color: Theme.withAlpha(Theme.accent, 0.17)
             opacity: root.hovered || panel.visible ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: Theme.duration(120) } }
+            Behavior on opacity { NumberAnimation { duration: BarStyle.transition } }
         }
 
         Shape {
@@ -142,7 +142,7 @@ Module {
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
         anchors { top: !Theme.barBottom; bottom: Theme.barBottom; left: true }
-        readonly property int barOffset: BarStyle.marginTop + BarStyle.boxHeight + 6
+        readonly property int barOffset: BarStyle.marginTop + BarStyle.boxHeight + BarStyle.popupGap
         margins {
             top: Theme.barBottom ? 0 : panel.barOffset
             bottom: Theme.barBottom ? panel.barOffset : 0

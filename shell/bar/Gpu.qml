@@ -5,6 +5,7 @@ Module {
     readonly property var stats: SystemStats.metrics
     function percent(value): string { return value == null ? "—" : value + "%"; }
 
+    compactText: "GPU " + percent(stats.gpu)
     text: "GPU " + percent(stats.gpu) + "  VRAM " + percent(stats.vram)
     tooltip: {
         const lines = [stats.gpu_name || "GPU 暂无数据", "GPU 利用率  " + percent(stats.gpu)];

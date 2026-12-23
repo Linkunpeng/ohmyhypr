@@ -118,3 +118,7 @@ DeepSeek 官方余额支持[按需复用 DSH 配置](appearance.md#deepseek-官�
 ### 配置切换与外观恢复
 
 `scripts/switch.sh enable` 使用 `flock` 串行切换。入口文件记录本次备份，`disable` 恢复原文件、符号链接或原来没有入口文件的状态。两者均不自动重载桌面。外观已保存但外部同步失败时可用 `bin/omh theme sync` 重试，详见[保存与恢复](themes.md#保存与恢复)。
+
+状态栏启动时用 `bin/omh bar-config` 读取配置中通过校验的模块列表。编辑 `[bar]` 后在仓库根目录运行 `qs -p "$PWD/shell" ipc call bar reload` 可单独重读布局，校验失败会保留上一次生效的配置。布局示例见[状态栏](bar.md)。
+
+开发检查可选用 `make verify-shell`，通过 Qt Wayland Compositor 和私有 D-Bus 会话运行 Quickshell 组件编译检查。此检查覆盖类型解析，不验证交互或合成器实际显示效果。

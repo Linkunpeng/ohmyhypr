@@ -1,35 +1,46 @@
 import QtQuick
-import QtQuick.Controls
 import Quickshell
 import Quickshell.DBusMenu
 import Quickshell.Services.SystemTray
 import Quickshell.Widgets
 import "../services"
 
-// waybar tray: 20px icons, 4px apart, module padding on both sides.
+// Page long trays in compact mode so each item keeps a full click target.
 Item {
     id: root
     readonly property int itemCount: icons.count
     visible: itemCount > 0
-    implicitWidth: row.implicitWidth + BarStyle.padding * 2
+    readonly property int gap: Math.max(2, BarStyle.spacing + 1)
+    readonly property int compactWidth: (20 + gap) * 4 - gap + 2 * BarStyle.padding
+    readonly property bool paged: width < implicitWidth
+    property int page: 0
+    onItemCountChanged: page = 0
+    onPagedChanged: page = 0
+    implicitWidth: itemCount > 0 ? (20 + gap) * itemCount - gap + 2 * BarStyle.padding : 0
     implicitHeight: BarStyle.moduleHeight
     Component.onCompleted: TrayRecovery.schedule()
 
     Row {
         id: row
         anchors.centerIn: parent
-        spacing: 4
+        spacing: root.gap
         Repeater {
             id: icons
             model: SystemTray.items
             delegate: Item {
                 id: entry
                 required property var modelData
+                required property int index
+                visible: !root.paged || Math.floor(index / 3) === root.page
                 width: 20
-                height: 20
-                ToolTip.visible: mouse.containsMouse && !menu.visible
-                ToolTip.delay: 600
-                ToolTip.text: modelData.tooltipTitle || modelData.title || modelData.id
+                height: BarStyle.moduleHeight
+                Loader {
+                    active: mouse.containsMouse && !menu.visible
+                    sourceComponent: BarTooltip {
+                        target: entry
+                        text: entry.modelData.tooltipTitle || entry.modelData.title || entry.modelData.id
+                    }
+                }
                 IconImage {
                     id: icon
                     anchors.centerIn: parent
@@ -71,6 +82,17 @@ Item {
                     anchor.item: entry
                     anchor.edges: Theme.barBottom ? Edges.Top : Edges.Bottom
                 }
+            }
+        }
+        Module {
+            width: 20
+            visible: root.paged
+            text: "…"
+            padding: 0
+            tooltip: "托盘 · 第 " + (root.page + 1) + " / " + Math.ceil(root.itemCount / 3) + " 页"
+            onClicked: button => {
+                const pages = Math.ceil(root.itemCount / 3);
+                root.page = (root.page + (button === Qt.RightButton ? -1 : 1) + pages) % pages;
             }
         }
     }

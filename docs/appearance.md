@@ -139,3 +139,5 @@ auth_failed 表示认证或授权失败。停用时关闭 use_dsh_key，移除�
 `$XDG_RUNTIME_DIR/ohmyhypr-samples-v1` 只缓存当前会话最近生成的 32 份 64×64 RGBA 采样。更改填充方式或取色偏好可复用采样，图片内容或文件属性改变后会重新解码。运行目录不可用时直接解码。采样不会写入外观状态文件。
 
 可用 `python3 scripts/bench-preview.py` 在临时目录测试 1080p 合成图的 CLI 预览开销。每组执行 11 次，耗时中位数排除第一次，CPU 时间合计和子进程峰值 RSS 包含第一次。结果不包含 Qt 渲染和真实桌面开销。
+
+布局、模块顺序、窄屏收缩规则见[自定义状态栏](bar.md)。修改后可用 `bin/omh bar-config` 检查，随后从仓库根目录执行 `qs -p "$PWD/shell" ipc call bar reload`。

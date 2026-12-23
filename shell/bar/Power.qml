@@ -1,21 +1,20 @@
 import QtQuick
-import Quickshell
 import "../services"
 
-// waybar group/status: power button opening wlogout; hover reveals lock on its left.
+// waybar group/status: power button opening the built-in power menu; hover reveals lock on its left.
 Drawer {
     leftToRight: false
 
     leader: Module {
         text: " ⏻ "
-        tooltip: "Left Click: Logout Menu"
-        onClicked: Quickshell.execDetached(["wlogout"])
+        tooltip: "电源菜单"
+        onClicked: Omh.dispatch('hl.dsp.global("ohmyhypr:power-menu")')
     }
 
     Module {
         text: "\udb80\udf3e"
         color: BarStyle.teal
-        tooltip: "Screen Lock"
+        tooltip: "锁定屏幕"
         onClicked: Omh.run(["lock"])
     }
 }

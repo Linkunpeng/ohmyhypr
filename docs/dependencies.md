@@ -92,3 +92,5 @@ Quickshell 运行时类型产生的警告不阻塞。导航测试使用 offscree
 公共按钮采用 Qt Quick Templates，使用与 Qt Quick Controls 配套的 Qt 6 模块。
 
 配置接管与回滚脚本 `scripts/switch.sh` 使用 util-linux 的 `flock` 和 GNU coreutils 的 `mktemp`、`cp -a`、`mv -T`，用于串行切换、备份链接和在同一目录替换入口。仅手动切换时需要。
+
+可选的 `make verify-shell` 用 Qt 6 的 `qml`、`QtWayland.Compositor`、`QtWayland.Compositor.XdgShell`、`dbus-run-session` 和 `qs` 在独立运行目录编译 Shell 的完整组件树。它使用软件渲染的离屏输出和临时会话总线，不启动真实桌面组件。`make bench-preview` 使用 Python 标准库和 ffmpeg 测量预览开销。

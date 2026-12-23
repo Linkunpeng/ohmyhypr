@@ -9,6 +9,7 @@ Rectangle {
     property bool alt: false
     readonly property string today: Qt.formatDate(clock.date, "yyyy-MM-dd")
 
+    readonly property int compactWidth: label.compactWidth + 4
     implicitWidth: label.implicitWidth + 4
     implicitHeight: BarStyle.moduleHeight
     radius: BarStyle.radius
@@ -24,6 +25,8 @@ Rectangle {
     Module {
         id: label
         anchors.centerIn: parent
+        width: Math.max(0, parent.width - 4)
+        compactText: Qt.formatDateTime(clock.date, "HH:mm")
         color: BarStyle.text
         text: "\uf017 " + (root.alt
             ? Qt.formatDateTime(clock.date, "HH:mm") + "  \uf073 " + Qt.locale().toString(clock.date, "yyyy, dd MMMM, dddd")

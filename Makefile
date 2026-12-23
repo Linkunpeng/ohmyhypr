@@ -26,3 +26,10 @@ themes:        ## list themes
 .PHONY: verify-qml
 verify-qml:
 	@scripts/verify-qml.sh
+
+.PHONY: verify-shell bench-preview
+verify-shell:   ## optional full Quickshell component compilation, no live windows
+	@python3 scripts/verify-shell.py
+
+bench-preview:  ## compare CLI previews with / without the session cache
+	@python3 scripts/bench-preview.py

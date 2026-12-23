@@ -9,7 +9,7 @@ PanelWindow {
     id: bar
     required property var modelData
     screen: modelData
-    visible: !Omh.barHidden
+    visible: !Omh.barHidden && Object.values(BarStyle.sections).some(section => section.length > 0)
 
     anchors {
         top: !Theme.barBottom

@@ -25,10 +25,11 @@ Module {
     }
 
     chars: 24
+    compactText: glyph
     text: net === undefined ? "" : net === null ? glyph
         : `${glyph} \uf139 ${rate(net.up)} \uf13a ${rate(net.down)}`
     tooltip: (!net ? "\udb80\udf19 Disconnected"
         : net.wireless ? `${Connectivity.wifi.connected || net.iface} ${glyph} ${strength}%`
-        : `${net.iface} \udb80\udf18`) + "\nLeft Click: Wi-Fi\nRight Click: Bluetooth"
+        : `${net.iface} \udb80\udf18`) + (net ? "\n" + text : "") + "\n左键 Wi-Fi · 右键蓝牙"
     onClicked: button => Connectivity.toggleMenu(button === Qt.RightButton ? "bluetooth" : "wifi", screenName)
 }

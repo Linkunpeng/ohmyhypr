@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "../bar" as Bar
 
 Singleton {
     id: root
@@ -14,8 +15,9 @@ Singleton {
                                    usedMiB: m.vram_used_mib, totalMiB: m.vram_total_mib});
         }
     }
+    Bar.BarRetry { worker: monitor }
     Process {
-        running: true
+        id: monitor
         command: [Omh.omh, "metrics", "--watch"]
         stdout: SplitParser {
             onRead: line => {

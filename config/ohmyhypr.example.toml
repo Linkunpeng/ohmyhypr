@@ -34,3 +34,10 @@ directory = "~/Pictures/wallpapers"  # recursively listed in the wallpaper picke
 # Use the name "Codex", "Gemini / AGY", or "DSH" to override a built-in query.
 # [quota.commands]
 # "Other AI" = ["~/.local/bin/other-ai-quota", "--json"]
+
+# Optional bar layout. Omit a section for defaults, use [] to hide it.
+# Other modules: "launcher", "power". Each name can appear once.
+# [bar]
+# left = ["workspaces", "cava", "media", "title"]
+# center = ["notifications", "clock", "quota"]
+# right = ["tray", "network", "hardware", "audio", "gpu"]

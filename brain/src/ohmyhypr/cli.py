@@ -110,6 +110,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="omh", description="ohmyhypr — AI native desktop")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
+    sub.add_parser("bar-config", help="print validated shell module lists")
     sub.add_parser("doctor", help="check dependencies and services")
 
     p_ctx = sub.add_parser("ctx", help="print the current desktop context as JSON")
@@ -183,6 +184,13 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     cfg = config.load()
 
+    if args.cmd == "bar-config":
+        try:
+            print(json.dumps(config.bar_layout(cfg)))
+            return 0
+        except ValueError as exc:
+            print(f"omh: {exc}", file=sys.stderr)
+            return 2
     if args.cmd == "metrics":
         return metrics.run(args.watch)
     if args.cmd in ("quota", "daemon"):
