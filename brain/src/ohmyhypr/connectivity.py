@@ -13,7 +13,9 @@ class ConnectivityError(RuntimeError):
 
 def _call(*args: str, timeout: int = 8) -> str:
     try:
-        result = subprocess.run(["busctl", "--system", *args], capture_output=True, text=True, timeout=timeout)
+        result = subprocess.run(
+            ["busctl", "--system", *args], capture_output=True, text=True, timeout=timeout
+        )
     except (OSError, subprocess.TimeoutExpired) as e:
         raise ConnectivityError("Could not contact the system service") from e
     if result.returncode:
@@ -23,7 +25,16 @@ def _call(*args: str, timeout: int = 8) -> str:
 
 def _objects(service: str) -> dict[str, Any] | None:
     try:
-        data = json.loads(_call("--json=short", "call", service, "/", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects"))
+        data = json.loads(
+            _call(
+                "--json=short",
+                "call",
+                service,
+                "/",
+                "org.freedesktop.DBus.ObjectManager",
+                "GetManagedObjects",
+            )
+        )
         result = data["data"][0]
         return result if isinstance(result, dict) else None
     except (ConnectivityError, ValueError, KeyError, IndexError, TypeError):
@@ -31,22 +42,43 @@ def _objects(service: str) -> dict[str, Any] | None:
 
 
 def _props(interfaces: dict, name: str) -> dict[str, Any]:
-    return {key: value.get("data") for key, value in interfaces.get(name, {}).items() if isinstance(value, dict)}
+    return {
+        key: value.get("data")
+        for key, value in interfaces.get(name, {}).items()
+        if isinstance(value, dict)
+    }
 
 
 def _device(objects: dict[str, Any], interface: str) -> tuple[str, dict] | None:
-    return next(((path, _props(interfaces, interface)) for path, interfaces in objects.items() if interface in interfaces), None)
+    return next(
+        (
+            (path, _props(interfaces, interface))
+            for path, interfaces in objects.items()
+            if interface in interfaces
+        ),
+        None,
+    )
 
 
 def snapshot() -> dict[str, Any]:
-    wifi: dict[str, Any] = {"available": False, "enabled": False, "interface": "", "connected": "", "networks": []}
+    wifi: dict[str, Any] = {
+        "available": False,
+        "enabled": False,
+        "interface": "",
+        "connected": "",
+        "networks": [],
+    }
     bluetooth: dict[str, Any] = {"available": False, "enabled": False, "devices": []}
     iwd = _objects("net.connman.iwd")
     if iwd is not None and (device := _device(iwd, "net.connman.iwd.Device")):
         path, props = device
         station = _props(iwd[path], "net.connman.iwd.Station")
-        wifi.update(available=True, enabled=bool(props.get("Powered")), interface=props.get("Name", ""),
-                    state=station.get("State", "unknown"))
+        wifi.update(
+            available=True,
+            enabled=bool(props.get("Powered")),
+            interface=props.get("Name", ""),
+            state=station.get("State", "unknown"),
+        )
         known = {(_props(v, "net.connman.iwd.KnownNetwork").get("Name"),
                   _props(v, "net.connman.iwd.KnownNetwork").get("Type"))
                  for v in iwd.values() if "net.connman.iwd.KnownNetwork" in v}
@@ -64,13 +96,24 @@ def snapshot() -> dict[str, Any]:
             net = _props(interfaces, "net.connman.iwd.Network")
             if net.get("Device") != path or not net.get("Name"):
                 continue
-            item = {"path": network_path, "name": net["Name"], "security": net.get("Type", ""),
-                    "connected": bool(net.get("Connected")), "known": (net["Name"], net.get("Type")) in known,
-                    "signal": signals.get(network_path)}
+            item = {
+                "path": network_path,
+                "name": net["Name"],
+                "security": net.get("Type", ""),
+                "connected": bool(net.get("Connected")),
+                "known": (net["Name"], net.get("Type")) in known,
+                "signal": signals.get(network_path),
+            }
             wifi["networks"].append(item)
             if item["connected"]:
                 wifi["connected"] = item["name"]
-        wifi["networks"].sort(key=lambda n: (not n["connected"], -(n["signal"] if n["signal"] is not None else -999), n["name"].casefold()))
+        wifi["networks"].sort(
+            key=lambda n: (
+                not n["connected"],
+                -(n["signal"] if n["signal"] is not None else -999),
+                n["name"].casefold(),
+            )
+        )
     bluez = _objects("org.bluez")
     if bluez is not None and (adapter := _device(bluez, "org.bluez.Adapter1")):
         path, props = adapter
@@ -81,12 +124,22 @@ def snapshot() -> dict[str, Any]:
             dev = _props(interfaces, "org.bluez.Device1")
             if dev.get("Adapter") != path:
                 continue
-            if not re.fullmatch(r"(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}", str(dev.get("Address", ""))):
+            if not re.fullmatch(
+                r"(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}", str(dev.get("Address", ""))
+            ):
                 continue
-            bluetooth["devices"].append({"path": devpath, "name": dev.get("Alias") or dev.get("Name") or "Bluetooth device",
-                                         "address": dev.get("Address", ""), "connected": bool(dev.get("Connected")),
-                                         "paired": bool(dev.get("Paired"))})
-        bluetooth["devices"].sort(key=lambda d: (not d["connected"], not d["paired"], d["name"].casefold()))
+            bluetooth["devices"].append(
+                {
+                    "path": devpath,
+                    "name": dev.get("Alias") or dev.get("Name") or "Bluetooth device",
+                    "address": dev.get("Address", ""),
+                    "connected": bool(dev.get("Connected")),
+                    "paired": bool(dev.get("Paired")),
+                }
+            )
+        bluetooth["devices"].sort(
+            key=lambda d: (not d["connected"], not d["paired"], d["name"].casefold())
+        )
         bluetooth["devices"] = bluetooth["devices"][:50]
     return {"wifi": wifi, "bluetooth": bluetooth}
 
@@ -104,7 +157,15 @@ def action(kind: str, operation: str, target: str = "") -> None:
         raise ConnectivityError("No compatible adapter found")
     path, _ = device
     if operation in ("on", "off"):
-        _call("set-property", service, path, iface, "Powered", "b", "true" if operation == "on" else "false")
+        _call(
+            "set-property",
+            service,
+            path,
+            iface,
+            "Powered",
+            "b",
+            "true" if operation == "on" else "false",
+        )
     elif kind == "wifi" and operation == "scan":
         _call("call", service, path, "net.connman.iwd.Station", "Scan")
     elif kind == "wifi" and operation == "disconnect":
@@ -117,7 +178,12 @@ def action(kind: str, operation: str, target: str = "") -> None:
         _call("call", service, target, "net.connman.iwd.Network", "Connect", timeout=30)
     elif kind == "bluetooth" and operation == "scan":
         try:
-            result = subprocess.run(["bluetoothctl", "--timeout", "8", "scan", "on"], capture_output=True, text=True, timeout=12)
+            result = subprocess.run(
+                ["bluetoothctl", "--timeout", "8", "scan", "on"],
+                capture_output=True,
+                text=True,
+                timeout=12,
+            )
         except (OSError, subprocess.TimeoutExpired) as e:
             raise ConnectivityError("Bluetooth scan failed") from e
         if result.returncode:

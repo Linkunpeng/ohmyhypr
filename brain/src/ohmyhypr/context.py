@@ -46,7 +46,9 @@ def snapshot(include_clipboard: bool = True, *, include_selection: bool | None =
         try:
             active = hypr.active_window()
             ctx["active_window"] = _window_summary(active) if active else None
-            ctx["windows"] = [_window_summary(w) for w in (clients or hypr.clients)() if w.get("mapped", True)]
+            ctx["windows"] = [
+                _window_summary(w) for w in (clients or hypr.clients)() if w.get("mapped", True)
+            ]
             ctx["workspaces"] = sorted(
                 ({"name": w["name"], "windows": w["windows"]} for w in hypr.workspaces()),
                 key=lambda w: w["name"],

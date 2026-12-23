@@ -14,7 +14,9 @@ ITEM_NAME = re.compile(r"^org\.kde\.StatusNotifierItem-[0-9]+-[0-9]+$")
 
 
 def _bus(*args: str) -> Any:
-    result = subprocess.run(["busctl", "--user", "--json=short", *args], capture_output=True, text=True, timeout=3)
+    result = subprocess.run(
+        ["busctl", "--user", "--json=short", *args], capture_output=True, text=True, timeout=3
+    )
     if result.returncode:
         raise OSError("D-Bus request failed")
     return json.loads(result.stdout) if result.stdout.strip() else None
@@ -24,10 +26,14 @@ def recover() -> int:
     """Re-register active, conventionally named items only when absent."""
     try:
         names = _bus("list")
-        registered = _bus("get-property", WATCHER, WATCHER_PATH, WATCHER, "RegisteredStatusNotifierItems")
+        registered = _bus(
+            "get-property", WATCHER, WATCHER_PATH, WATCHER, "RegisteredStatusNotifierItems"
+        )
         if not isinstance(names, list) or not isinstance(registered["data"], list):
             return 0
-        existing = {entry.split("/", 1)[0] for entry in registered["data"] if isinstance(entry, str)}
+        existing = {
+            entry.split("/", 1)[0] for entry in registered["data"] if isinstance(entry, str)
+        }
     except (OSError, subprocess.TimeoutExpired, ValueError, TypeError, KeyError):
         return 0
     count = 0
@@ -36,7 +42,12 @@ def recover() -> int:
             continue
         name = entry.get("name", "")
         owner = entry.get("connection", "")
-        if not isinstance(name, str) or not ITEM_NAME.fullmatch(name) or name in existing or (owner and owner in existing):
+        if (
+            not isinstance(name, str)
+            or not ITEM_NAME.fullmatch(name)
+            or name in existing
+            or (owner and owner in existing)
+        ):
             continue
         try:
             status = _bus("get-property", name, ITEM_PATH, ITEM, "Status")

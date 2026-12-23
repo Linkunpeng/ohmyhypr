@@ -17,8 +17,8 @@ import re
 import shutil
 import subprocess
 import time
-from contextlib import contextmanager
 import tomllib
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -126,7 +126,11 @@ def resolve(theme_id: str) -> dict[str, Any]:
             pal[key] = pal[value]  # allow references like border_active = "accent"
     for key, value in pal.items():
         if key in ("opacity", "bar_opacity"):
-            if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 1:
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not 0 <= value <= 1
+            ):
                 raise ThemeError(f"{path}: palette.{key} must be between 0 and 1")
         elif key != "opacity" and not HEX.match(str(value)):
             raise ThemeError(f"{path}: palette.{key} must be #rrggbb[aa], got {value!r}")
@@ -148,9 +152,11 @@ def resolve(theme_id: str) -> dict[str, Any]:
         raise ThemeError(f"{path}: effects.blur_size must be 1..40")
     if t["shape"]["bar"] not in ("floating", "docked"):
         raise ThemeError(f"{path}: shape.bar must be floating|docked")
-    t["shape"]["widget_radius"] = {"pill": 999, "rounded": max(4, t["shape"]["radius"] // 2), "square": 0}.get(
-        t["shape"]["widget"], 999
-    )
+    t["shape"]["widget_radius"] = {
+        "pill": 999,
+        "rounded": max(4, t["shape"]["radius"] // 2),
+        "square": 0,
+    }.get(t["shape"]["widget"], 999)
     t["source"] = str(path)
     t["rev"] = time.time_ns()
     return t
@@ -247,7 +253,9 @@ def state_lock():
 
 def in_ohmyhypr_session() -> bool:
     try:
-        out = subprocess.run(["hyprctl", "repl", "return OHMYHYPR_ROOT"], capture_output=True, text=True, timeout=3)
+        out = subprocess.run(
+            ["hyprctl", "repl", "return OHMYHYPR_ROOT"], capture_output=True, text=True, timeout=3
+        )
         out.check_returncode()
     except (OSError, subprocess.SubprocessError, UnicodeError):
         # An offline CLI has no compositor to synchronize. In an ohmyhypr
@@ -262,8 +270,13 @@ def publish(t: dict[str, Any]) -> dict[str, Any]:
     """Publish a complete resolved appearance; caller holds state_lock()."""
     t["rev"] = time.time_ns()
     t["palette"]["bg_rgba"] = _rgba(t["palette"]["bg"], t["palette"]["opacity"])
-    color_state = {"source": t.get("palette_source", "theme"), "wallpaper": t.get("palette_wallpaper", t["wallpaper"]["path"]),
-                   "dark": t["meta"]["dark"], "colors": t["palette"], "rev": t["rev"]}
+    color_state = {
+        "source": t.get("palette_source", "theme"),
+        "wallpaper": t.get("palette_wallpaper", t["wallpaper"]["path"]),
+        "dark": t["meta"]["dark"],
+        "colors": t["palette"],
+        "rev": t["rev"],
+    }
     _commit({
         paths.THEME_LUA: to_lua(t),
         paths.PALETTE_JSON: json.dumps(color_state, ensure_ascii=False, indent=2),
@@ -421,15 +434,22 @@ def summary() -> list[dict[str, Any]]:
         except (ThemeError, tomllib.TOMLDecodeError) as e:
             out.append({"id": theme_id, "error": str(e)})
             continue
-        out.append({
-            "id": theme_id,
-            "name": t["meta"]["name"],
-            "description": t["meta"]["description"],
-            "current": theme_id == cur,
-            "wallpaper": active.get("palette_wallpaper", active.get("wallpaper", t["wallpaper"])["path"]),
-            "shape": t["shape"],
-            "effects": {key: t["effects"][key] for key in ("panel_opacity", "blur", "shadow")},
-            "palette": {k: active.get("palette", t["palette"])[k] for k in ("bg", "surface", "fg", "accent", "accent_alt")},
-            "radius": t["shape"]["radius"],
-        })
+        out.append(
+            {
+                "id": theme_id,
+                "name": t["meta"]["name"],
+                "description": t["meta"]["description"],
+                "current": theme_id == cur,
+                "wallpaper": active.get(
+                    "palette_wallpaper", active.get("wallpaper", t["wallpaper"])["path"]
+                ),
+                "shape": t["shape"],
+                "effects": {key: t["effects"][key] for key in ("panel_opacity", "blur", "shadow")},
+                "palette": {
+                    k: active.get("palette", t["palette"])[k]
+                    for k in ("bg", "surface", "fg", "accent", "accent_alt")
+                },
+                "radius": t["shape"]["radius"],
+            }
+        )
     return out

@@ -30,15 +30,27 @@ def resolve(cfg: dict[str, Any], name: str | None = None) -> tuple[str, dict[str
     name = name or cfg["ai"]["default_provider"]
     provider = cfg.get("providers", {}).get(name)
     if not isinstance(provider, dict):
-        raise ProviderError(f"provider {name!r} is not configured; see config/ohmyhypr.example.toml")
+        raise ProviderError(
+            f"provider {name!r} is not configured; see config/ohmyhypr.example.toml"
+        )
     if provider.get("type") not in ("openai", "anthropic"):
         raise ProviderError(f"provider {name!r}: type must be 'openai' or 'anthropic'")
     url = provider.get("base_url", "")
     if not isinstance(url, str):
         raise ProviderError(f"provider {name!r}: invalid base_url")
     parsed = urllib.parse.urlsplit(url)
-    if parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
-        raise ProviderError(f"provider {name!r}: base_url must be an HTTP(S) URL without credentials, query, or fragment")
+    if (
+        parsed.scheme not in ("http", "https")
+        or not parsed.hostname
+        or parsed.username
+        or parsed.password
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise ProviderError(
+            f"provider {name!r}: base_url must be an HTTP(S) URL "
+            "without credentials, query, or fragment"
+        )
     timeout = provider.get("timeout", 120)
     if type(timeout) not in (float, int) or not 0 < timeout <= 600:
         raise ProviderError(f"provider {name!r}: timeout must be positive and at most 600s")
@@ -67,7 +79,9 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def chat(cfg: dict[str, Any], messages: list[dict[str, str]], name: str | None = None) -> Iterator[str]:
+def chat(
+    cfg: dict[str, Any], messages: list[dict[str, str]], name: str | None = None
+) -> Iterator[str]:
     name, provider = resolve(cfg, name)
     kind = provider["type"]
     key_env = provider.get("api_key_env", "")
@@ -104,7 +118,9 @@ def chat(cfg: dict[str, Any], messages: list[dict[str, str]], name: str | None =
     if is_local(provider):
         handlers.append(urllib.request.ProxyHandler({}))
     try:
-        with urllib.request.build_opener(*handlers).open(req, timeout=provider.get("timeout", 120)) as resp:
+        with urllib.request.build_opener(*handlers).open(
+            req, timeout=provider.get("timeout", 120)
+        ) as resp:
             for data in _events(resp):
                 if data == "[DONE]":
                     break
@@ -127,4 +143,5 @@ def chat(cfg: dict[str, Any], messages: list[dict[str, str]], name: str | None =
         e.close()
         raise ProviderError(f"provider {name!r}: HTTP {e.code} from API") from e
     except (urllib.error.URLError, TimeoutError, OSError) as e:
-        raise ProviderError(f"provider {name!r}: unable to connect to API ({e.reason if isinstance(e, urllib.error.URLError) else e})") from e
+        reason = e.reason if isinstance(e, urllib.error.URLError) else e
+        raise ProviderError(f"provider {name!r}: unable to connect to API ({reason})") from e

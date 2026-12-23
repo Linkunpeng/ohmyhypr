@@ -23,7 +23,7 @@ class PaletteError(RuntimeError):
 
 
 def _mix(a: tuple[int, int, int], b: tuple[int, int, int], amount: float) -> tuple[int, int, int]:
-    return tuple(round(x * (1 - amount) + y * amount) for x, y in zip(a, b))
+    return tuple(round(x * (1 - amount) + y * amount) for x, y in zip(a, b, strict=True))
 
 
 def _hex(rgb: tuple[int, int, int]) -> str:
@@ -43,7 +43,9 @@ def contrast(a: tuple[int, int, int], b: tuple[int, int, int]) -> float:
     return (y + 0.05) / (x + 0.05)
 
 
-def _readable(color: tuple[int, int, int], background: tuple[int, int, int], dark: bool) -> tuple[int, int, int]:
+def _readable(
+    color: tuple[int, int, int], background: tuple[int, int, int], dark: bool
+) -> tuple[int, int, int]:
     target = (255, 255, 255) if dark else (0, 0, 0)
     if contrast(color, background) >= 4.5:
         return color
@@ -63,11 +65,17 @@ BAR_OPACITY_MIN = 0.2
 
 def _histogram(data: bytes) -> Counter:
     # Quantization keeps small antialiasing differences from dominating the histogram.
-    return Counter(tuple(min(255, (v // 16) * 16 + 8) for v in data[i:i + 3]) for i in range(0, len(data), 3))
+    return Counter(
+        tuple(min(255, (v // 16) * 16 + 8) for v in data[i : i + 3]) for i in range(0, len(data), 3)
+    )
 
 
-def _bar_opacity(histogram: Counter, background: tuple[int, int, int], foreground: tuple[int, int, int],
-                 dark: bool) -> float:
+def _bar_opacity(
+    histogram: Counter,
+    background: tuple[int, int, int],
+    foreground: tuple[int, int, int],
+    dark: bool,
+) -> float:
     # Protect text against the brightest (or darkest for a light theme) 5% of
     # the pixels behind the bar, while allowing dark wallpapers to retain transparency.
     ranked = sorted(histogram, key=_luminance, reverse=dark)
@@ -113,7 +121,9 @@ def from_pixels(data: bytes, dark: bool = True, opacity: float = 0.78,
     candidates.sort(reverse=True)
     seed = candidates[0][2] if candidates else dominant
     hue = candidates[0][1] if candidates else 0.0
-    alt = next((rgb for _, h, rgb in candidates if min(abs(h - hue), 1 - abs(h - hue)) >= 0.12), seed)
+    alt = next(
+        (rgb for _, h, rgb in candidates if min(abs(h - hue), 1 - abs(h - hue)) >= 0.12), seed
+    )
 
     def adjust(rgb):
         h, s, v = colorsys.rgb_to_hsv(*(x / 255 for x in rgb))
@@ -129,7 +139,9 @@ def from_pixels(data: bytes, dark: bool = True, opacity: float = 0.78,
     bg = _mix(dominant, (0, 0, 0) if dark else (255, 255, 255), 0.87 if dark else 0.91)
     surface = _mix(bg, (255, 255, 255) if dark else (0, 0, 0), 0.09 if dark else 0.06)
     boost = (prefs.get("contrast", 100) - 100) / 60
-    fg = _readable(_mix(bg, (255, 255, 255) if dark else (0, 0, 0), 0.9 + 0.1 * boost), surface, dark)
+    fg = _readable(
+        _mix(bg, (255, 255, 255) if dark else (0, 0, 0), 0.9 + 0.1 * boost), surface, dark
+    )
     muted = _readable(_mix(bg, fg, 0.62 + 0.2 * boost), surface, dark)
     accent = _readable(seed, surface, dark)
     accent_alt = _readable(alt, surface, dark)
@@ -208,7 +220,9 @@ def _sample(image: Path) -> bytes:
     return proc.stdout
 
 
-def extract(image: Path, dark: bool = True, opacity: float = 0.78, *, preferences=None) -> dict[str, Any]:
+def extract(
+    image: Path, dark: bool = True, opacity: float = 0.78, *, preferences=None
+) -> dict[str, Any]:
     sample = _sample(image)
     # Transparent pixels are not visible on the desktop and should not bias the palette.
     def rgb(raw: bytes) -> bytes:
@@ -246,20 +260,39 @@ def apply_file(path: Path) -> dict[str, Any]:
         raise PaletteError(f"cannot read palette: {e}") from e
     if isinstance(raw, dict) and "colors" in raw:
         raw = raw["colors"]
-    keys = ("bg", "surface", "fg", "muted", "accent", "accent_alt", "urgent", "border_active", "border_inactive")
+    keys = (
+        "bg",
+        "surface",
+        "fg",
+        "muted",
+        "accent",
+        "accent_alt",
+        "urgent",
+        "border_active",
+        "border_inactive",
+    )
     if not isinstance(raw, dict) or any(
-        not isinstance(raw.get(k), str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", raw[k]) for k in keys
+        not isinstance(raw.get(k), str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", raw[k])
+        for k in keys
     ):
         raise PaletteError("palette must contain all color fields as #rrggbb values")
     with theme.state_lock():
         t = theme.current() or theme.resolve(theme.DEFAULT_ID)
         opacity = raw.get("opacity", t["palette"]["opacity"])
-        if isinstance(opacity, bool) or not isinstance(opacity, (int, float)) or not 0 <= opacity <= 1:
+        if (
+            isinstance(opacity, bool)
+            or not isinstance(opacity, (int, float))
+            or not 0 <= opacity <= 1
+        ):
             raise PaletteError("palette opacity must be between 0 and 1")
         t["palette"] = {**{key: raw[key] for key in keys}, "opacity": opacity}
         if "bar_opacity" in raw:
             bar_opacity = raw["bar_opacity"]
-            if isinstance(bar_opacity, bool) or not isinstance(bar_opacity, (int, float)) or not 0 <= bar_opacity <= 1:
+            if (
+                isinstance(bar_opacity, bool)
+                or not isinstance(bar_opacity, (int, float))
+                or not 0 <= bar_opacity <= 1
+            ):
                 raise PaletteError("palette bar_opacity must be between 0 and 1")
             t["palette"]["bar_opacity"] = bar_opacity
         t["palette_source"] = "file"

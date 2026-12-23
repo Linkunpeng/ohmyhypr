@@ -29,8 +29,12 @@ def cpu_percent(previous, current) -> int | None:
 def memory_usage(path: Path = Path('/proc/meminfo')) -> tuple[int, float] | None:
     """Used memory as (percent, GiB)."""
     try:
-        values = {line.split(':')[0]: int(line.split()[1]) for line in path.read_text().splitlines()}
-        available = values.get('MemAvailable', sum(values.get(k, 0) for k in ('MemFree', 'Buffers', 'Cached')))
+        values = {
+            line.split(":")[0]: int(line.split()[1]) for line in path.read_text().splitlines()
+        }
+        available = values.get(
+            "MemAvailable", sum(values.get(k, 0) for k in ("MemFree", "Buffers", "Cached"))
+        )
         used = values['MemTotal'] - available
         return round(max(0, min(100, 100 * used / values['MemTotal']))), round(used / 1024 ** 2, 1)
     except (OSError, ValueError, KeyError, ZeroDivisionError):
@@ -67,7 +71,13 @@ def net_counters(iface: str | None, root: Path = Path('/sys/class/net')) -> tupl
 
 def net_rates(previous, current, seconds: float) -> tuple[int, int] | None:
     """Upload and download bytes per second; None across counter resets."""
-    if not previous or not current or seconds <= 0 or current[0] < previous[0] or current[1] < previous[1]:
+    if (
+        not previous
+        or not current
+        or seconds <= 0
+        or current[0] < previous[0]
+        or current[1] < previous[1]
+    ):
         return None
     return round((current[0] - previous[0]) / seconds), round((current[1] - previous[1]) / seconds)
 
@@ -147,12 +157,30 @@ def run(watch: bool = False) -> int:
                 next_disk = now + 30
             counters = net_counters(current_iface)
             rates = net_rates(traffic, counters, now - stamp) if current_iface == iface else None
-            net = {'iface': current_iface, 'wireless': (Path('/sys/class/net') / current_iface / 'wireless').exists(),
-                   'up': rates[0] if rates else 0, 'down': rates[1] if rates else 0} if current_iface else None
-            print(json.dumps({'cpu': cpu_percent(previous, current), 'memory': memory[0] if memory else None,
-                              'memory_gib': memory[1] if memory else None, 'disk': disk,
-                              'temperature': cpu_temperature(), 'net': net,
-                              **gpu}), flush=True)
+            net = (
+                {
+                    "iface": current_iface,
+                    "wireless": (Path("/sys/class/net") / current_iface / "wireless").exists(),
+                    "up": rates[0] if rates else 0,
+                    "down": rates[1] if rates else 0,
+                }
+                if current_iface
+                else None
+            )
+            print(
+                json.dumps(
+                    {
+                        "cpu": cpu_percent(previous, current),
+                        "memory": memory[0] if memory else None,
+                        "memory_gib": memory[1] if memory else None,
+                        "disk": disk,
+                        "temperature": cpu_temperature(),
+                        "net": net,
+                        **gpu,
+                    }
+                ),
+                flush=True,
+            )
             previous, iface, traffic, stamp = current, current_iface, counters, now
             if not watch:
                 return 0

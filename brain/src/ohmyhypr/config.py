@@ -7,7 +7,9 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
-CONFIG_PATH = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "ohmyhypr" / "config.toml"
+CONFIG_PATH = (
+    Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "ohmyhypr" / "config.toml"
+)
 
 DEFAULTS: dict[str, Any] = {
     "ai": {"default_provider": "openai", "include_context": False},

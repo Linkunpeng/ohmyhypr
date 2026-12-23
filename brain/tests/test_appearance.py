@@ -4,8 +4,8 @@ import contextlib
 import io
 import json
 import os
-import subprocess
 import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -24,7 +24,9 @@ class PaletteTests(unittest.TestCase):
         for dark in (True, False):
             colors = palette.from_pixels(pixels, dark)
             for key in ("fg", "muted", "accent", "accent_alt", "urgent"):
-                self.assertGreaterEqual(palette.contrast(rgb(colors[key]), rgb(colors["surface"])), 4.49, key)
+                self.assertGreaterEqual(
+                    palette.contrast(rgb(colors[key]), rgb(colors["surface"])), 4.49, key
+                )
             self.assertEqual(colors["border_active"], colors["accent"])
 
     def test_auto_brightness_and_accent_contrast(self):
@@ -33,7 +35,9 @@ class PaletteTests(unittest.TestCase):
                 "mode": "auto", "accent": "#ff0000", "contrast": 160,
             })
             self.assertEqual(rgb(result["bg"])[0] < 128, dark)
-            self.assertGreaterEqual(palette.contrast(rgb(result["accent"]), rgb(result["surface"])), 4.49)
+            self.assertGreaterEqual(
+                palette.contrast(rgb(result["accent"]), rgb(result["surface"])), 4.49
+            )
 
     def test_invalid_pixels_fail(self):
         with self.assertRaises(palette.PaletteError):
@@ -48,7 +52,9 @@ class PaletteTests(unittest.TestCase):
         self.assertGreaterEqual(palette.contrast(rgb(bright["fg"]), background), 4.5)
 
         # Only the pixels behind the bar decide its opacity.
-        edge_dark = palette.from_pixels(bytes([248, 248, 248] * 100), dark=True, bar_data=bytes([8, 8, 8] * 10))
+        edge_dark = palette.from_pixels(
+            bytes([248, 248, 248] * 100), dark=True, bar_data=bytes([8, 8, 8] * 10)
+        )
         self.assertEqual(edge_dark["bar_opacity"], palette.BAR_OPACITY_MIN)
 
         light_theme = palette.from_pixels(bytes([8, 8, 8] * 100), dark=False)
@@ -58,17 +64,29 @@ class PaletteTests(unittest.TestCase):
 
 class SessionProbeTests(unittest.TestCase):
     def test_failed_session_probe_reports_saved_and_still_runs_hooks(self):
-        for failure in (subprocess.TimeoutExpired("repl", 3), PermissionError(), FileNotFoundError(),
-                        subprocess.CompletedProcess("repl", 1)):
-            with self.subTest(failure=failure), patch.dict(os.environ, OHMYHYPR_ROOT="/test"), \
-                    patch.object(subprocess, "run", side_effect=[failure, subprocess.CompletedProcess("hook", 0)]):
+        for failure in (
+            subprocess.TimeoutExpired("repl", 3),
+            PermissionError(),
+            FileNotFoundError(),
+            subprocess.CompletedProcess("repl", 1),
+        ):
+            with (
+                self.subTest(failure=failure),
+                patch.dict(os.environ, OHMYHYPR_ROOT="/test"),
+                patch.object(
+                    subprocess, "run", side_effect=[failure, subprocess.CompletedProcess("hook", 0)]
+                ),
+            ):
                 result = theme._sync({"id": "test", "hooks": {"apply": ["hook"]}})
                 self.assertTrue(result["saved"])
                 self.assertIn("hyprland_error", result)
                 self.assertEqual(result["hooks"], [{"index": 1, "rc": 0}])
 
     def test_offline_and_foreign_sessions_skip_reload(self):
-        with patch.dict(os.environ, OHMYHYPR_ROOT=""), patch.object(subprocess, "run", side_effect=FileNotFoundError()):
+        with (
+            patch.dict(os.environ, OHMYHYPR_ROOT=""),
+            patch.object(subprocess, "run", side_effect=FileNotFoundError()),
+        ):
             self.assertNotIn("hyprland_error", theme._sync({"id": "test"}))
         with patch.dict(os.environ, OHMYHYPR_ROOT="/stale"), patch.object(
             subprocess, "run", return_value=subprocess.CompletedProcess("repl", 0, "nil")
@@ -84,12 +102,15 @@ class AppearanceTests(unittest.TestCase):
         fixture = root / "config" / "themes" / "test-theme" / "theme.toml"
         fixture.parent.mkdir(parents=True)
         fixture.write_text('[meta]\nname = "Test theme"\n[wallpaper]\npath = ""\n')
-        self.patches = [patch.dict(os.environ, XDG_RUNTIME_DIR=str(root)),
-                        patch.object(paths, "STATE", root), patch.object(paths, "THEME_JSON", root / "theme.json"),
-                        patch.object(paths, "THEME_LUA", root / "theme.lua"),
-                        patch.object(paths, "PALETTE_JSON", root / "palette.json"),
-                        patch.object(paths, "CONFIG", root / "config"),
-                        patch.object(theme, "in_ohmyhypr_session", return_value=False)]
+        self.patches = [
+            patch.dict(os.environ, XDG_RUNTIME_DIR=str(root)),
+            patch.object(paths, "STATE", root),
+            patch.object(paths, "THEME_JSON", root / "theme.json"),
+            patch.object(paths, "THEME_LUA", root / "theme.lua"),
+            patch.object(paths, "PALETTE_JSON", root / "palette.json"),
+            patch.object(paths, "CONFIG", root / "config"),
+            patch.object(theme, "in_ohmyhypr_session", return_value=False),
+        ]
         for item in self.patches:
             item.start()
         self.image = root / "wall #1.ppm"
@@ -145,8 +166,12 @@ class AppearanceTests(unittest.TestCase):
                     if dest == fail:
                         raise OSError("disk full")
                     replace(src, dest)
-                with self.subTest(first=first, failed=failed), patch.object(os, "replace", inject), \
-                        patch.object(theme, "_sync") as sync:
+
+                with (
+                    self.subTest(first=first, failed=failed),
+                    patch.object(os, "replace", inject),
+                    patch.object(theme, "_sync") as sync,
+                ):
                     with self.assertRaisesRegex(OSError, "disk full"):
                         theme.apply("glass")
                     sync.assert_not_called()
@@ -185,10 +210,15 @@ class AppearanceTests(unittest.TestCase):
         self.assertEqual(report["hyprland_error"], "TimeoutExpired")
         self.assertEqual([h["rc"] for h in report["hooks"]], [-1, 3])
         before = theme.current()
-        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
+        with (
+            contextlib.redirect_stdout(io.StringIO()),
+            contextlib.redirect_stderr(io.StringIO()) as err,
+        ):
             self.assertEqual(cli._appearance_report(report), 1)
             self.assertIn("已保存", err.getvalue())
-        with patch.object(theme.subprocess, "run", return_value=subprocess.CompletedProcess("ok", 0)):
+        with patch.object(
+            theme.subprocess, "run", return_value=subprocess.CompletedProcess("ok", 0)
+        ):
             self.assertTrue(theme.sync()["saved"])
         self.assertEqual(theme.current(), before)
 
@@ -230,7 +260,9 @@ class AppearanceTests(unittest.TestCase):
     def test_wallpaper_preview_preferences_and_reset(self):
         theme.apply("test-theme")
         original = theme.current()
-        with patch.object(theme, "state_lock", side_effect=AssertionError("preview must not write")):
+        with patch.object(
+            theme, "state_lock", side_effect=AssertionError("preview must not write")
+        ):
             candidate = wallpaper.set_wallpaper(str(self.image), preview=True)
         self.assertEqual(original, theme.current())
         wallpaper.set_wallpaper(str(self.image))
@@ -282,7 +314,12 @@ class AppearanceTests(unittest.TestCase):
     def test_bad_color_settings_do_not_publish(self):
         theme.apply("test-theme")
         before = theme.current()
-        for edits in (dict(saturation=-1), dict(contrast=300), dict(accent="bad"), dict(duration=-2)):
+        for edits in (
+            dict(saturation=-1),
+            dict(contrast=300),
+            dict(accent="bad"),
+            dict(duration=-2),
+        ):
             with self.assertRaises(theme.ThemeError):
                 theme.apply(None, **edits)
         self.assertEqual(theme.current(), before)
@@ -323,8 +360,14 @@ class AppearanceTests(unittest.TestCase):
         theme.apply("test-theme")
         before = theme.current()["wallpaper"]
         colors = palette.from_pixels(bytes([20, 100, 180] * 20))
-        with patch.object(wallpaper, "monitors", return_value=[{"name": "screen-a", "focused": True}, {"name": "screen-b"}]), \
-             patch.object(palette, "extract", return_value=colors):
+        with (
+            patch.object(
+                wallpaper,
+                "monitors",
+                return_value=[{"name": "screen-a", "focused": True}, {"name": "screen-b"}],
+            ),
+            patch.object(palette, "extract", return_value=colors),
+        ):
             wallpaper.set_wallpaper(str(self.image), screen="screen-a")
             state = theme.current()
             self.assertEqual(state["wallpaper"], before)
@@ -338,7 +381,9 @@ class AppearanceTests(unittest.TestCase):
         image = paths.STATE / "a # image.PNG"
         image.touch()
         (paths.STATE / "ignore.txt").touch()
-        with patch.object(wallpaper, "monitors", return_value=[{"name": "screen-a", "focused": True}]):
+        with patch.object(
+            wallpaper, "monitors", return_value=[{"name": "screen-a", "focused": True}]
+        ):
             result = wallpaper.catalog({"wallpaper": {"directory": str(paths.STATE)}})
         self.assertEqual(result["screen"], "screen-a")
         self.assertEqual(len(result["items"]), 1)
@@ -347,8 +392,12 @@ class AppearanceTests(unittest.TestCase):
     def test_theme_palette_fallback_when_extraction_fails(self):
         resolved = theme.resolve("test-theme")
         resolved["wallpaper"]["path"] = str(self.image)
-        with patch.object(theme, "resolve", return_value=resolved), \
-             patch.object(palette, "extract", side_effect=palette.PaletteError("ffmpeg unavailable")):
+        with (
+            patch.object(theme, "resolve", return_value=resolved),
+            patch.object(
+                palette, "extract", side_effect=palette.PaletteError("ffmpeg unavailable")
+            ),
+        ):
             result = theme.apply("test-theme")
         self.assertIn("theme colors", result["warning"])
         self.assertEqual(json.loads(paths.PALETTE_JSON.read_text())["source"], "theme")

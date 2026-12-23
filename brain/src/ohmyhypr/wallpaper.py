@@ -53,7 +53,9 @@ def monitors() -> list[dict[str, Any]]:
     import json
     import subprocess
     try:
-        result = subprocess.run(["hyprctl", "-j", "monitors"], capture_output=True, text=True, timeout=3)
+        result = subprocess.run(
+            ["hyprctl", "-j", "monitors"], capture_output=True, text=True, timeout=3
+        )
         if result.returncode:
             raise WallpaperError("cannot read connected screens")
         return json.loads(result.stdout)
@@ -62,7 +64,11 @@ def monitors() -> list[dict[str, Any]]:
 
 
 def catalog(cfg: dict[str, Any], screen: str | None = None) -> dict[str, Any]:
-    root = Path(cfg.get("wallpaper", {}).get("directory", "~/Pictures/wallpapers")).expanduser().resolve()
+    root = (
+        Path(cfg.get("wallpaper", {}).get("directory", "~/Pictures/wallpapers"))
+        .expanduser()
+        .resolve()
+    )
     connected = monitors()
     target = screen or next((m["name"] for m in connected if m.get("focused")), "")
     state = theme.current() or {}
@@ -70,8 +76,21 @@ def catalog(cfg: dict[str, Any], screen: str | None = None) -> dict[str, Any]:
     items = []
     if root.is_dir():
         for path in sorted(root.rglob("*")):
-            if path.is_file() and path.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif"}:
-                items.append({"name": str(path.relative_to(root)), "path": str(path), "url": path.as_uri(),
-                              "current": str(path) == current})
+            if path.is_file() and path.suffix.lower() in {
+                ".png",
+                ".jpg",
+                ".jpeg",
+                ".webp",
+                ".bmp",
+                ".gif",
+            }:
+                items.append(
+                    {
+                        "name": str(path.relative_to(root)),
+                        "path": str(path),
+                        "url": path.as_uri(),
+                        "current": str(path) == current,
+                    }
+                )
     return {"directory": str(root), "screen": target, "items": items,
             "error": "" if root.is_dir() else "壁纸目录不存在，请创建目录或修改配置"}
