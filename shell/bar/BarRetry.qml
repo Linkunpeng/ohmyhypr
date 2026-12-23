@@ -8,14 +8,32 @@ Item {
     property bool wanted: true
     property int firstDelay: 1000
     property int maxDelay: 30000
+    property int startTimeout: 3000
     property int delay: firstDelay
     property double startedAt: 0
     property bool ready: false
+    function launch(): void {
+        if (!wanted || worker.running) return;
+        startup.restart();
+        worker.running = true;
+    }
+    function schedule(): void {
+        startup.stop();
+        if (!wanted || retry.running) return;
+        if (startedAt && Date.now() - startedAt >= 30000) delay = firstDelay;
+        startedAt = 0;
+        retry.interval = delay;
+        delay = Math.min(maxDelay, delay * 2);
+        retry.restart();
+    }
     function reconcile(): void {
         if (!ready) return;
         retry.stop();
+        startup.stop();
         delay = firstDelay;
-        worker.running = wanted;
+        startedAt = 0;
+        if (wanted) launch();
+        else worker.running = false;
     }
     Component.onCompleted: {
         ready = true;
@@ -24,17 +42,23 @@ Item {
     onWantedChanged: reconcile()
     Timer {
         id: retry
-        onTriggered: if (root.wanted && !root.worker.running) root.worker.running = true
+        onTriggered: root.launch()
+    }
+    // Failed starts (e.g. a missing optional binary) may have no exit signal.
+    Timer {
+        id: startup
+        interval: root.startTimeout
+        onTriggered: {
+            root.worker.running = false;
+            root.schedule();
+        }
     }
     Connections {
         target: root.worker
-        function onStarted() { root.startedAt = Date.now(); }
-        function onExited() {
-            if (!root.wanted) return;
-            if (Date.now() - root.startedAt >= 30000) root.delay = root.firstDelay;
-            retry.interval = root.delay;
-            root.delay = Math.min(root.maxDelay, root.delay * 2);
-            retry.restart();
+        function onStarted() {
+            startup.stop();
+            root.startedAt = Date.now();
         }
+        function onExited() { root.schedule(); }
     }
 }

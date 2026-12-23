@@ -20,6 +20,16 @@ TestCase {
         compare(empty.left.width + empty.center.width + empty.right.width, 0)
     }
 
+    function test_collectors() {
+        const pending = Layout.sections(null)
+        compare(pending, {left: [], center: [], right: []})
+        verify(!Layout.needsMetrics(pending))
+        verify(Layout.needsMetrics(Layout.sections({})))
+        verify(!Layout.needsMetrics(Layout.sections({right: ["tray", "audio"]})))
+        for (const name of ["network", "hardware", "gpu"])
+            verify(Layout.needsMetrics(Layout.sections({left: [name], right: []})))
+    }
+
     function test_noOverlap() {
         const sizes = {
             workspaces: {full: 580, compact: 190}, cava: {full: 85}, media: {full: 310},
@@ -124,5 +134,33 @@ TestCase {
         verify(process.running)
         backoff.wanted = false
         verify(!process.running)
+    }
+
+    QtObject {
+        id: missing
+        property bool running: false
+        property int starts: 0
+        signal started()
+        signal exited()
+        onRunningChanged: if (running) ++starts
+    }
+    BarRetry {
+        id: startup
+        worker: missing
+        wanted: false
+        startTimeout: 20
+        firstDelay: 30
+        maxDelay: 60
+    }
+    function test_missingProcess() {
+        compare(missing.starts, 0)
+        startup.wanted = true
+        tryVerify(() => missing.starts >= 2)
+        compare(startup.delay, 60)
+        startup.wanted = false
+        const stopped = missing.starts
+        wait(100)
+        compare(missing.starts, stopped)
+        verify(!missing.running)
     }
 }

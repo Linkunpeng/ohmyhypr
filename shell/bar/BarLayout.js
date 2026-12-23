@@ -10,6 +10,8 @@ const names = [...defaults.left, ...defaults.center, ...defaults.right, "launche
 
 // Explicit positions win over defaults when moving a module across sections.
 function sections(config) {
+    // Do not start default collectors while waiting for the first config.
+    if (config === null) return {left: [], center: [], right: []}
     const chosen = new Set()
     const result = {}
     for (const explicit of [true, false]) {
@@ -23,6 +25,10 @@ function sections(config) {
         }
     }
     return result
+}
+
+function needsMetrics(layout) {
+    return sides.some(side => layout[side].some(name => ["network", "hardware", "gpu"].includes(name)))
 }
 
 // Every width comes from the unabridged content, never from the previous layout.

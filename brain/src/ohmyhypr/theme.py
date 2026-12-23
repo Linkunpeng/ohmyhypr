@@ -248,9 +248,14 @@ def state_lock():
 def in_ohmyhypr_session() -> bool:
     try:
         out = subprocess.run(["hyprctl", "repl", "return OHMYHYPR_ROOT"], capture_output=True, text=True, timeout=3)
-    except (FileNotFoundError, subprocess.TimeoutExpired):
+        out.check_returncode()
+    except (OSError, subprocess.SubprocessError, UnicodeError):
+        # An offline CLI has no compositor to synchronize. In an ohmyhypr
+        # session, a failed probe must leave the user a way to retry.
+        if os.environ.get("OHMYHYPR_ROOT"):
+            raise
         return False
-    return out.returncode == 0 and out.stdout.strip() not in ("", "nil")
+    return out.stdout.strip() not in ("", "nil")
 
 
 def publish(t: dict[str, Any]) -> dict[str, Any]:
@@ -278,15 +283,16 @@ def sync() -> dict[str, Any]:
 
 def _sync(t: dict[str, Any]) -> dict[str, Any]:
     report: dict[str, Any] = {"saved": True, "theme": t["id"], "hyprland": "skipped", "hooks": []}
-    if in_ohmyhypr_session():
-        try:
+    try:
+        if in_ohmyhypr_session():
             out = subprocess.run(["hyprctl", "reload", "config-only"], capture_output=True,
                                  text=True, timeout=8)
             report["hyprland"] = out.stdout.strip() or out.stderr.strip()
             if out.returncode:
                 report["hyprland_error"] = out.returncode
-        except (OSError, subprocess.TimeoutExpired) as exc:
-            report["hyprland_error"] = type(exc).__name__
+    except (OSError, subprocess.SubprocessError, UnicodeError) as exc:
+        report["hyprland"] = "failed"
+        report["hyprland_error"] = type(exc).__name__
 
     env = {**os.environ, "OHMYHYPR_THEME_JSON": str(paths.THEME_JSON), "OHMYHYPR_THEME": t["id"],
            "OHMYHYPR_PALETTE_JSON": str(paths.PALETTE_JSON)}

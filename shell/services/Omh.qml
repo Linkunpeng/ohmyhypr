@@ -18,9 +18,16 @@ Singleton {
     onThemePickerOpenChanged: if (themePickerOpen) wallpaperPickerOpen = false
     onWallpaperPickerOpenChanged: if (wallpaperPickerOpen) themePickerOpen = false
     property bool barHidden: false
-    property var barLayout: ({})
+    // null means the initial read is pending. An empty object uses defaults.
+    property var barLayout: null
     onBarHiddenChanged: if (barHidden) quotaScreen = ""
 
+    // A missing executable may never emit Process.exited.
+    Timer {
+        running: root.barLayout === null
+        interval: 3000
+        onTriggered: if (root.barLayout === null) root.barLayout = ({})
+    }
     Process {
         id: readBar
         command: [root.omh, "bar-config"]
@@ -29,9 +36,12 @@ Singleton {
         onExited: (code, status) => {
             try {
                 if (code || status) throw new Error();
-                root.barLayout = JSON.parse(layoutJson.text);
+                const data = JSON.parse(layoutJson.text);
+                if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error();
+                root.barLayout = data;
             } catch (_) {
-                console.warn("保留现有状态栏布局，请用 bin/omh bar-config 检查配置");
+                if (root.barLayout === null) root.barLayout = ({});
+                console.warn("状态栏配置读取失败，请用 bin/omh bar-config 检查配置");
             }
         }
     }

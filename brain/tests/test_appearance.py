@@ -56,6 +56,27 @@ class PaletteTests(unittest.TestCase):
         self.assertGreaterEqual(palette.contrast(rgb(light_theme["fg"]), background), 4.5)
 
 
+class SessionProbeTests(unittest.TestCase):
+    def test_failed_session_probe_reports_saved_and_still_runs_hooks(self):
+        for failure in (subprocess.TimeoutExpired("repl", 3), PermissionError(), FileNotFoundError(),
+                        subprocess.CompletedProcess("repl", 1)):
+            with self.subTest(failure=failure), patch.dict(os.environ, OHMYHYPR_ROOT="/test"), \
+                    patch.object(subprocess, "run", side_effect=[failure, subprocess.CompletedProcess("hook", 0)]):
+                result = theme._sync({"id": "test", "hooks": {"apply": ["hook"]}})
+                self.assertTrue(result["saved"])
+                self.assertIn("hyprland_error", result)
+                self.assertEqual(result["hooks"], [{"index": 1, "rc": 0}])
+
+    def test_offline_and_foreign_sessions_skip_reload(self):
+        with patch.dict(os.environ, OHMYHYPR_ROOT=""), patch.object(subprocess, "run", side_effect=FileNotFoundError()):
+            self.assertNotIn("hyprland_error", theme._sync({"id": "test"}))
+        with patch.dict(os.environ, OHMYHYPR_ROOT="/stale"), patch.object(
+            subprocess, "run", return_value=subprocess.CompletedProcess("repl", 0, "nil")
+        ) as probe:
+            self.assertEqual(theme._sync({"id": "test"})["hyprland"], "skipped")
+            probe.assert_called_once()
+
+
 class AppearanceTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
