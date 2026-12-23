@@ -13,7 +13,7 @@ Drawer {
             else if (button === Qt.MiddleButton)
                 Omh.toggleWallpaperPicker();
             else
-                Omh.themePickerOpen = !Omh.themePickerOpen;
+                Omh.toggleThemePicker();
         }
     }
 
@@ -24,7 +24,7 @@ Drawer {
             if (button === Qt.MiddleButton)
                 Omh.toggleWallpaperPicker();
             else
-                Omh.themePickerOpen = !Omh.themePickerOpen;
+                Omh.toggleThemePicker();
         }
     }
     Module {

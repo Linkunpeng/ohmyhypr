@@ -11,6 +11,7 @@ Singleton {
 
     property string quotaScreen: ""
     property bool omniboxOpen: false
+    property bool appearanceSaving: false
     property bool themePickerOpen: false
     property bool wallpaperPickerOpen: false
     onThemePickerOpenChanged: if (themePickerOpen) wallpaperPickerOpen = false
@@ -19,7 +20,12 @@ Singleton {
     property bool shortcutGuideOpen: false
     property string wallpaperTargetScreen: ""
 
+    function toggleThemePicker(): void {
+        if (!appearanceSaving) themePickerOpen = !themePickerOpen;
+    }
+
     function toggleWallpaperPicker(): void {
+        if (appearanceSaving) return;
         if (!wallpaperPickerOpen)
             wallpaperTargetScreen = Hyprland.focusedMonitor?.name ?? "";
         wallpaperPickerOpen = !wallpaperPickerOpen;

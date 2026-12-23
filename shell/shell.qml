@@ -93,7 +93,7 @@ ShellRoot {
         appid: "ohmyhypr"
         name: "themes"
         description: "Theme picker"
-        onPressed: Omh.themePickerOpen = !Omh.themePickerOpen
+        onPressed: Omh.toggleThemePicker()
     }
 
     // Entry points bound in hypr/lua/omh/ai.lua as hl.dsp.global("ohmyhypr:<name>").

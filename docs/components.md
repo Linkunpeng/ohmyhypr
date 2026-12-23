@@ -114,3 +114,7 @@ Esc 取消、显示器插拔或等待超过 120 秒会退出选区。全屏画�
 DeepSeek 官方余额支持[按需复用 DSH 配置](appearance.md#deepseek-官方-api-余额)，服务在下次请求时检测密钥文件变化并更新缓存。
 
 核对状态栏当前 GPU 数据可在仓库根目录执行 `qs -p "$PWD/shell" ipc call systemStats gpu`，返回显卡名称、使用率、显存占比和可用的显存容量读数。
+
+### 配置切换与外观恢复
+
+`scripts/switch.sh enable` 使用 `flock` 串行切换。入口文件记录本次备份，`disable` 恢复原文件、符号链接或原来没有入口文件的状态。两者均不自动重载桌面。外观已保存但外部同步失败时可用 `bin/omh theme sync` 重试，详见[保存与恢复](themes.md#保存与恢复)。

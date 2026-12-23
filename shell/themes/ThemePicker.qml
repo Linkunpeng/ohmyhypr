@@ -349,7 +349,7 @@ PanelWindow {
                 Layout.fillWidth: true
                 design: Theme
                 loading: list.running || preview.loading || preview.saving
-                loadingText: preview.saving ? "正在保存…" : "正在预览…"
+                loadingText: preview.saving ? (preview.needsSync ? "正在同步…" : "正在保存…") : "正在预览…"
                 errorText: root.problem || preview.error
                 detail: preview.candidate?.warning ? "默认壁纸不可用，完整预设将使用备用色板"
                     : root.full ? "完整预设会替换所有屏幕的壁纸和配色"
@@ -371,16 +371,16 @@ PanelWindow {
                 }
                 Text {
                     Layout.fillWidth: true
-                    text: "方向键选择 · 空格对比 · Enter 应用 · Esc 取消"
+                    text: preview.needsSync ? "Enter 重试同步 · Esc 关闭" : "方向键选择 · 空格对比 · Enter 应用 · Esc 取消"
                     color: Theme.muted; font.family: Theme.font; font.pixelSize: 12
                     elide: Text.ElideRight
                 }
                 StyleChoice { text: "撤销预览"; enabled: root.changed; onClicked: root.reset() }
                 StyleChoice {
                     id: save
-                    text: "应用"
+                    text: preview.needsSync ? "重试同步" : "应用"
                     chosen: true
-                    enabled: !!preview.candidate && !preview.loading && !root.problem && !preview.error && !preview.comparing
+                    enabled: !preview.comparing && !preview.loading && !root.problem && (preview.needsSync || !!preview.candidate)
                     onClicked: root.apply()
                 }
             }

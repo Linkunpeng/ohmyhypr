@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell.Io
 import "../services"
+import "Appearance.js" as Appearance
 
 // Only the last request from the current picker session may replace the preview.
 Item {
@@ -11,6 +12,7 @@ Item {
     property string error: ""
     property var pending: []
     property int revision: 0
+    property bool needsSync: false
     readonly property bool saving: write.running
     readonly property bool loading: debounce.running || read.running
     signal saved()
@@ -27,15 +29,19 @@ Item {
         debounce.stop();
         pending = args;
         error = "";
+        needsSync = false;
         if (args.length && active) debounce.start();
         else candidate = null;
     }
     onActiveChanged: request([])
 
     function save(args): void {
-        if (saving || comparing || !active) return;
+        if (Omh.appearanceSaving || saving || comparing || !active) return;
         error = "";
-        write.command = [Omh.omh, ...args];
+        write.token = revision;
+        write.retry = needsSync;
+        write.command = needsSync ? [Omh.omh, "theme", "sync"] : [Omh.omh, ...args];
+        Omh.appearanceSaving = true;
         write.running = true;
     }
     Timer {
@@ -71,13 +77,20 @@ Item {
     }
     Process {
         id: write
+        property int token
+        property bool retry
+        stdout: StdioCollector { id: report }
         stderr: StdioCollector { id: writeError }
+        onRunningChanged: if (!running) Omh.appearanceSaving = false
         onExited: (code, status) => {
-            if (code === 0 && status === 0) {
-                Theme.reloadSaved();
-                root.saved();
-            }
-            else root.error = writeError.text.trim() || "外观保存失败";
+            Omh.appearanceSaving = false;
+            const outcome = Appearance.saveResult(code, status, report.text, writeError.text, write.retry);
+            if (outcome.published) Theme.reloadSaved();
+            if (!root.active || token !== root.revision) return;
+            root.needsSync = outcome.needsSync;
+            root.error = outcome.error;
+            if (outcome.published) root.candidate = null;
+            if (!outcome.error) root.saved();
         }
     }
 }

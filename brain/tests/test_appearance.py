@@ -1,13 +1,17 @@
 """Wallpaper, color, and manual lock tests without touching the live session."""
 
+import contextlib
+import io
 import json
+import os
+import subprocess
 import shutil
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from ohmyhypr import lockscreen, palette, paths, theme, wallpaper
+from ohmyhypr import cli, lockscreen, palette, paths, theme, wallpaper
 
 
 def rgb(value):
@@ -106,6 +110,65 @@ class AppearanceTests(unittest.TestCase):
             run.assert_called_once()
         self.assertEqual(result["palette_source"], "wallpaper")
         self.assertEqual(result["palette"], theme.current()["palette"])
+
+    def test_any_rename_failure_rolls_back_before_sync(self):
+        files = [paths.THEME_LUA, paths.PALETTE_JSON, paths.THEME_JSON]
+        replace = os.replace
+        for first in (True, False):
+            if not first:
+                theme.apply("test-theme")
+            before = {f: f.read_bytes() for f in files if f.exists()}
+            for failed in files:
+                def inject(src, dest, fail=failed):
+                    if dest == fail:
+                        raise OSError("disk full")
+                    replace(src, dest)
+                with self.subTest(first=first, failed=failed), patch.object(os, "replace", inject), \
+                        patch.object(theme, "_sync") as sync:
+                    with self.assertRaisesRegex(OSError, "disk full"):
+                        theme.apply("glass")
+                    sync.assert_not_called()
+                    self.assertEqual(before, {f: f.read_bytes() for f in files if f.exists()})
+                    self.assertFalse((paths.STATE / ".appearance-pending").exists())
+
+    def test_next_writer_recovers_interrupted_publication(self):
+        theme.apply("test-theme")
+        original_lua = paths.THEME_LUA.read_bytes()
+        original_palette = paths.PALETTE_JSON.read_bytes()
+        replace = os.replace
+
+        def interrupt(src, dest):
+            if dest == paths.THEME_JSON:
+                raise InterruptedError()
+            replace(src, dest)
+
+        with patch.object(os, "replace", interrupt), patch.object(theme, "_recover"), \
+                self.assertRaises(InterruptedError):
+            theme.apply("glass")
+        self.assertNotEqual(paths.THEME_LUA.read_bytes(), original_lua)
+        with theme.state_lock():
+            self.assertEqual(paths.THEME_LUA.read_bytes(), original_lua)
+            self.assertEqual(paths.PALETTE_JSON.read_bytes(), original_palette)
+
+    def test_sync_failure_and_retry_without_new_revision(self):
+        fixture = theme.find("test-theme")
+        fixture.write_text('[hooks]\napply=["slow", "fail"]\n')
+        with patch.object(theme, "in_ohmyhypr_session", return_value=True), \
+                patch.object(theme.subprocess, "run", side_effect=[
+                    subprocess.TimeoutExpired("reload", 8), subprocess.TimeoutExpired("slow", 30),
+                    subprocess.CompletedProcess("fail", 3)]) as run:
+            report = theme.apply("test-theme")
+        self.assertTrue(report["saved"])
+        self.assertEqual(run.call_count, 3)
+        self.assertEqual(report["hyprland_error"], "TimeoutExpired")
+        self.assertEqual([h["rc"] for h in report["hooks"]], [-1, 3])
+        before = theme.current()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(cli._appearance_report(report), 1)
+            self.assertIn("已保存", err.getvalue())
+        with patch.object(theme.subprocess, "run", return_value=subprocess.CompletedProcess("ok", 0)):
+            self.assertTrue(theme.sync()["saved"])
+        self.assertEqual(theme.current(), before)
 
     def test_style_keeps_all_wallpapers_and_palette_even_when_file_is_missing(self):
         theme.apply("test-theme")

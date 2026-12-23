@@ -27,6 +27,7 @@ BINARIES = {
     "agyp": False,
     "dsh": False,
     "systemctl": False,
+    "flock": False,
     "busctl": False,
     "iwctl": False,
     "bluetoothctl": False,

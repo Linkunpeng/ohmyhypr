@@ -90,3 +90,5 @@ Quickshell 运行时类型产生的警告不阻塞。导航测试使用 offscree
 可选的 omhd 自启动依赖 systemd 用户管理器和仓库的 bin/omh（uv）。
 [安装和停用](components.md#用户会话自启动)。前台运行无需 systemd。
 公共按钮采用 Qt Quick Templates，使用与 Qt Quick Controls 配套的 Qt 6 模块。
+
+配置接管与回滚脚本 `scripts/switch.sh` 使用 util-linux 的 `flock` 和 GNU coreutils 的 `mktemp`、`cp -a`、`mv -T`，用于串行切换、备份链接和在同一目录替换入口。仅手动切换时需要。

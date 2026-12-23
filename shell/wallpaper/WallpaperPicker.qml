@@ -207,7 +207,9 @@ PanelWindow {
                 Layout.fillWidth: true
                 Text {
                     Layout.fillWidth: true
-                    text: request.saving ? "正在保存…" : request.loading ? "正在取色…" : "方向键预览 · 空格对比 · Enter 应用 · Esc 取消"
+                    text: request.saving ? (request.needsSync ? "正在同步…" : "正在保存…")
+                        : request.needsSync ? "Enter 重试同步 · Esc 关闭"
+                        : request.loading ? "正在取色…" : "方向键预览 · 空格对比 · Enter 应用 · Esc 取消"
                     elide: Text.ElideRight
                     color: Theme.muted
                     font.family: Theme.font
@@ -227,7 +229,7 @@ PanelWindow {
                     enabled: !request.saving
                     onClicked: { root.allScreens = !root.allScreens; root.choose(grid.currentIndex); grid.forceActiveFocus(); }
                 }
-                Button { text: "应用"; enabled: root.images.length > 0 && !request.saving; onClicked: root.apply() }
+                Button { text: request.needsSync ? "重试同步" : "应用"; enabled: root.images.length > 0 && !request.saving; onClicked: root.apply() }
                 Button { text: "关闭"; enabled: !request.saving; onClicked: Omh.wallpaperPickerOpen = false }
             }
         }
