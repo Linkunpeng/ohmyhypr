@@ -95,6 +95,46 @@ class SessionProbeTests(unittest.TestCase):
             probe.assert_called_once()
 
 
+class LockscreenTests(unittest.TestCase):
+    def setUp(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.object(paths, "RUNTIME", root / "runtime"))
+        self.enterContext(patch.object(paths, "LOCK_CONFIG", root / "state" / "hyprlock.conf"))
+        self.enterContext(patch.object(cli.config, "CONFIG_PATH", root / "config.toml"))
+        self.launch = self.enterContext(patch.object(os, "execvp"))
+
+    def test_lock_starts_hyprlock_with_private_config(self):
+        self.assertEqual(cli.main(["lock"]), 0)
+        self.launch.assert_called_once_with(
+            "hyprlock", ["hyprlock", "--no-fade-in", "--config", str(paths.LOCK_CONFIG)]
+        )
+        self.assertEqual(paths.LOCK_CONFIG.stat().st_mode & 0o777, 0o600)
+        config = paths.LOCK_CONFIG.read_text(encoding="utf-8")
+        self.assertEqual(config, lockscreen.lock_config())
+        self.assertIn("path = screenshot", config)
+        self.assertIn("blur_passes = 3", config)
+        self.assertIn("blur_size = 8", config)
+
+    def test_lock_ignores_invalid_desktop_settings(self):
+        cli.config.CONFIG_PATH.write_text("[broken")
+        self.assertEqual(cli.main(["lock"]), 0)
+        self.launch.assert_called_once()
+
+    def test_failed_replace_keeps_previous_config_and_allows_retry(self):
+        dest = paths.LOCK_CONFIG
+        dest.parent.mkdir()
+        dest.write_text("previous")
+        with patch.object(os, "replace", side_effect=OSError("disk full")):
+            with self.assertRaises(OSError):
+                lockscreen.lock()
+        self.launch.assert_not_called()
+        self.assertEqual(dest.read_text(), "previous")
+        self.assertEqual(list(dest.parent.iterdir()), [dest])
+        lockscreen.lock()
+        self.launch.assert_called_once()
+        self.assertEqual(dest.read_text(), lockscreen.lock_config())
+
+
 class AppearanceTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -323,12 +363,6 @@ class AppearanceTests(unittest.TestCase):
             with self.assertRaises(theme.ThemeError):
                 theme.apply(None, **edits)
         self.assertEqual(theme.current(), before)
-
-    def test_lock_uses_blurred_desktop_background(self):
-        config = lockscreen.lock_config()
-        self.assertIn("path = screenshot", config)
-        self.assertIn("blur_passes = 3", config)
-        self.assertIn("blur_size = 8", config)
 
     def test_failed_extraction_preserves_existing_state(self):
         theme.apply("test-theme")

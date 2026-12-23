@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import fcntl
 import os
+import tempfile
+from pathlib import Path
 
-from . import paths, theme
+from . import paths
 
 
 def lock_config() -> str:
@@ -74,6 +76,19 @@ label {
 '''
 
 
+def _write_config() -> None:
+    dest = paths.LOCK_CONFIG
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    # Keep the previous config intact until the complete replacement is closed.
+    temp = tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=dest.parent, delete=False)
+    try:
+        with temp:
+            temp.write(lock_config())
+        os.replace(temp.name, dest)
+    finally:
+        Path(temp.name).unlink(missing_ok=True)
+
+
 def lock() -> None:
     paths.RUNTIME.mkdir(parents=True, exist_ok=True)
     fd = os.open(paths.RUNTIME / "hyprlock.lock", os.O_CREAT | os.O_RDWR, 0o600)
@@ -81,14 +96,10 @@ def lock() -> None:
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            os.close(fd)
             return
-        theme._write_atomic(paths.LOCK_CONFIG, lock_config())
+        _write_config()
         os.set_inheritable(fd, True)
         os.execvp("hyprlock", ["hyprlock", "--no-fade-in", "--config", str(paths.LOCK_CONFIG)])
     finally:
         # On successful exec the inheritable descriptor stays open until hyprlock exits.
-        try:
-            os.close(fd)
-        except OSError:
-            pass
+        os.close(fd)

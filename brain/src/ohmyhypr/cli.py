@@ -234,6 +234,15 @@ def main(argv: list[str] | None = None) -> int:
     con_action.add_argument("target", nargs="?", default="")
 
     args = parser.parse_args(argv)
+    # Manual locking must still work while the user is editing config.toml.
+    if args.cmd == "lock":
+        try:
+            lockscreen.lock()
+            return 0
+        except OSError as e:
+            print(f"omh: {e}", file=sys.stderr)
+            return 1
+
     cfg = config.load()
 
     if args.cmd == "search":
@@ -337,9 +346,6 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 result = palette.extract(wallpaper.image_path(args.path), not args.light)
             print(json.dumps(result, ensure_ascii=False, indent=2))
-            return 0
-        if args.cmd == "lock":
-            lockscreen.lock()
             return 0
     except (wallpaper.WallpaperError, palette.PaletteError, theme.ThemeError, OSError) as e:
         print(f"omh: {e}", file=sys.stderr)
