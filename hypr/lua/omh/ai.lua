@@ -15,7 +15,7 @@ return function(s)
 	hl.bind("ALT + B", shell("toggle-bar"), { description = "[group:桌面] 显示 / 隐藏状态栏" })
 
 	-- P0: unified launcher + natural-language intent
-	hl.bind(M .. " + SPACE", shell("omnibox"), { description = "[group:AI] AI 问答与启动器" })
+	hl.bind(M .. " + SPACE", shell("omnibox"), { description = "[group:AI] 本地搜索、桌面命令、计算与 AI 问答" })
 	-- P0: act on the current text selection (translate / explain / rewrite)
 	hl.bind(M .. " + period", shell("selection"), { description = "[group:AI] 处理选中文本（规划中）" })
 	-- P1: persistent chat sidebar with desktop context
@@ -31,6 +31,4 @@ return function(s)
 	hl.bind(M .. " + SHIFT + T", shell("themes"), { description = "[group:桌面] 选择主题" })
 	hl.bind(M .. " + ALT + T", hl.dsp.exec_cmd(s.omh .. " theme next"), { description = "[group:桌面] 切换下一个主题" })
 
-	-- Feed desktop events to the brain once omhd exists (M1).
-	-- hl.on("window.active", function(w) ... end)
 end

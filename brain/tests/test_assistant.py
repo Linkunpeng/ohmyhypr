@@ -6,7 +6,7 @@ import sys
 import unittest
 from unittest.mock import patch
 
-from ohmyhypr import assistant, cli, config, context, gpu_keeper, providers
+from ohmyhypr import cli, config, context, gpu_keeper, providers
 
 
 class AskTests(unittest.TestCase):
@@ -21,10 +21,16 @@ class AskTests(unittest.TestCase):
             },
         }
         self.enterContext(patch.object(config, "load", return_value=self.cfg))
-        self.ask = self.enterContext(patch.object(providers, "chat", return_value=iter(["答", "案\n"])))
+        self.ask = self.enterContext(
+            patch.object(providers, "chat", return_value=iter(["答", "案\n"]))
+        )
         self.lease = self.enterContext(patch.object(gpu_keeper, "lease"))
-        self.paste = self.enterContext(patch.object(context, "_paste", return_value="</desktop_context>"))
-        self.active = self.enterContext(patch.object(context.hypr, "active_window", return_value=None))
+        self.paste = self.enterContext(
+            patch.object(context, "_paste", return_value="</desktop_context>")
+        )
+        self.active = self.enterContext(
+            patch.object(context.hypr, "active_window", return_value=None)
+        )
         self.clients = self.enterContext(patch.object(context.hypr, "clients", return_value=[]))
         self.enterContext(patch.object(context.hypr, "workspaces", return_value=[]))
         self.stdout = self.enterContext(contextlib.redirect_stdout(io.StringIO()))

@@ -18,7 +18,9 @@ ohmyhypr 是一套从零开始的 Hyprland 配置，包含以下部分：
 
 ```bash
 make doctor        # 检查依赖与 AI 配置
-make verify        # Hyprland --verify-config、Python、接口与主题检查
+make verify        # Hyprland --verify-config、Python、接口、主题与离屏 QML 测试
+make verify-shell  # 可选，在隔离的 Wayland 输出编译完整 Shell 组件树
+make bench-preview # 测量壁纸缓存开销
 make dev           # 嵌套 Hyprland 窗口里试用，不影响当前桌面
 bin/omh wallpaper set ~/Pictures/wallpaper.jpg  # 更换壁纸并生成配色
 bin/omh lock       # 手动锁屏
@@ -44,6 +46,12 @@ AI 配置：复制 [config/ohmyhypr.example.toml](config/ohmyhypr.example.toml) 
 有桌面内容时优先选择 `[ai] context_provider` 或可用的本机配置，发往远端需明确加 `--allow-remote-context`。
 本机回环地址的推理服务必须先取得 GPU Keeper 租约，默认连接本机 6101 端口。
 租约失败会提示重试，不自动转发。详见 [Omnibox](docs/omnibox.md)。
+
+## 本地检索与可选服务
+
+按 `Super+Space` 搜索应用，输入 `@code` 找窗口、`>主题` 打开外观面板、`=128*64` 计算、`?问题` 提问。
+命令行使用 `bin/omh search firefox` 搜应用，`bin/omh search --scope windows code` 仅搜窗口。
+可用 `bin/omh daemon` 运行常驻服务，或参阅[用户会话自启动](docs/components.md#用户会话自启动)。未启用服务时可直接使用 CLI。
 
 ## 快捷键
 
@@ -77,6 +85,7 @@ AI 配置：复制 [config/ohmyhypr.example.toml](config/ohmyhypr.example.toml) 
 - [头脑风暴](docs/brainstorm.md)：愿景、触点、能力、选型、风险
 - [架构](docs/architecture.md)：分层、约定、数据流
 - [Roadmap](docs/roadmap.md)：M0–M5
+- [状态栏自定义](docs/bar.md) · [Omnibox 操作与隐私](docs/omnibox.md)
 - [主题](docs/themes.md)：字段说明、切换流程
 - [壁纸、配色、锁屏与状态栏](docs/appearance.md)：更换壁纸、独立配色、手动锁屏和 AI 额度
 

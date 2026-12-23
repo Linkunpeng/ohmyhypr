@@ -4,7 +4,7 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import "../services"
-import "Search.js" as Search
+import "AskProtocol.js" as Protocol
 
 ColumnLayout {
     id: root
@@ -42,8 +42,8 @@ ColumnLayout {
 
     function submit(confirmed: bool): void {
         if (!question || !provider || busy) return;
-        const args = Search.askArgs(provider, scopes, confirmed && confirming);
-        if (!args.length) {
+        const plan = Protocol.plan(provider, scopes, confirmed && confirming, question);
+        if (!plan) {
             confirming = true;
             return;
         }
@@ -52,10 +52,10 @@ ColumnLayout {
         answer = "";
         problem = "";
         destination = provider.name + " · " + (scopeText || "仅问题");
-        request = worker.createObject(root, {command: [Omh.omh, ...args], prompt: question});
+        request = worker.createObject(root, {plan: plan});
         windows.checked = clipboard.checked = selection.checked = false;
         response.follow = true;
-        request.running = true;
+        request.start();
         editingRequested();
     }
 
@@ -63,7 +63,7 @@ ColumnLayout {
         const pending = request;
         if (!pending) return;
         request = null;
-        pending.running = false;
+        pending.cancel();
         pending.destroy();
         problem = "已停止";
     }
@@ -87,34 +87,15 @@ ColumnLayout {
         }
     }
 
-    // Each request owns its streams. A cancelled process can never update the next reply.
     Component {
         id: worker
-        Process {
+        AskRequest {
             id: task
-            required property string prompt
-            stdinEnabled: true
-            onStarted: {
-                write(prompt.replace(/[\r\n]+/g, " ") + "\n");
-                stdinEnabled = false;
-            }
-            stdout: SplitParser {
-                onRead: line => {
-                    if (root.request !== task || !line) return;
-                    try {
-                        const chunk = JSON.parse(line);
-                        if (typeof chunk.text !== "string") throw new Error();
-                        root.answer += chunk.text;
-                    } catch (_) {
-                        root.problem = "回答格式有误";
-                    }
-                }
-            }
-            stderr: StdioCollector { id: errorOutput }
-            onExited: (code, status) => {
+            program: Omh.omh
+            onChunk: text => { if (root.request === task) root.answer += text; }
+            onCompleted: problem => {
                 if (root.request !== task) return;
-                if (code || status) root.problem = errorOutput.text.trim() || "请求失败，请稍后重试";
-                else if (!root.answer && !root.problem) root.problem = "未收到回答";
+                root.problem = problem || (root.answer ? "" : "未收到回答");
                 root.request = null;
                 task.destroy();
             }

@@ -23,9 +23,13 @@ class SwitchTests(unittest.TestCase):
 
         self.config = self.home / "config home"
         self.target = self.config / "hypr/hyprland.lua"
-        self.env = dict(HOME=str(self.home), XDG_CONFIG_HOME=str(self.config), PATH=f"{self.home}:/usr/bin:/bin")
+        self.env = dict(
+            HOME=str(self.home), XDG_CONFIG_HOME=str(self.config), PATH=f"{self.home}:/usr/bin:/bin"
+        )
         fake = self.home / "Hyprland"
-        fake.write_text('#!/bin/sh\n[ "$1" = --verify-config ] || exit 1\necho "config ok"\nexit "${FAIL:-0}"\n')
+        fake.write_text(
+            '#!/bin/sh\n[ "$1" = --verify-config ] || exit 1\necho "config ok"\nexit "${FAIL:-0}"\n'
+        )
         fake.chmod(0o700)
 
     def switch(self, action, *, ok=True):

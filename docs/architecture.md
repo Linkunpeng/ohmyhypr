@@ -26,9 +26,9 @@
 | 组件 | 路径 | 状态 | 职责 |
 |---|---|---|---|
 | Compositor 配置 | `hypr/hyprland.lua`、`hypr/lua/omh/*.lua` | M0 ✅ | 每个模块负责一个关注点，都返回 `function(s)`；机器相关配置放在 `local.lua` |
-| Shell | `shell/` | M0 骨架 | Quickshell UI；通过 `GlobalShortcut { appid: "ohmyhypr" }` 接收 Lua 层的绑定 |
+| Shell | `shell/` | 已实现 | Quickshell UI；通过 `GlobalShortcut { appid: "ohmyhypr" }` 接收 Lua 层的绑定 |
 | Brain CLI | `brain/src/ohmyhypr/` | M0 ✅ | `omh doctor` / `omh ctx` / `omh ask` |
-| omhd 守护进程 | `brain/` | M1 | 常驻进程：事件订阅、上下文缓存、socket RPC、systemd user service |
+| omhd 守护进程 | `brain/` | 可选 | 额度、桌面检索、问答、socket RPC、systemd user service |
 | MCP server | `brain/` | M3 | 把 Desktop Tools 暴露给 Agent |
 | Theme engine | `brain/src/ohmyhypr/theme.py`、`themes/` | ✅ | theme.toml → theme.json（Shell）+ theme.lua（Hyprland），见 [themes.md](themes.md) |
 
@@ -54,17 +54,23 @@ Lua：`hl.dsp.global("ohmyhypr:<name>")`  ⇄  QML：`GlobalShortcut { appid: "o
 
 ### 路由与隐私
 
-- `[ai] default_provider` 选择配置中的提供商；`--provider` 可指定其他提供商。
-- 桌面上下文默认关闭；用 `--context` 或 `ai.include_context = true` 显式启用。
-- 上下文用 `<desktop_context>` 包裹，system prompt 里声明它是数据、不是指令。
+普通问答使用 `[ai] default_provider`。显式选择的提供商优先，有桌面内容时可配置 `context_provider`，否则优先回环地址。发往远端需单次确认。详见 [Omnibox](omnibox.md)。
 
-提供商只依赖 API 格式、URL、模型和可选密钥；显存调度由具体推理服务或其部署环境处理。
-在本机共享 GPU 的环境中，使用 LocalAI 前仍须由部署环境确保持有 GPU Keeper 租约。
+系统指令仅定义任务边界。窗口、剪贴板、选区按范围读取，转义后放入用户消息的 `<desktop_context>` 块。本机推理必须获取 GPU Keeper 租约。问答不能运行命令。
+
+## 本地服务
+
+`bin/omh daemon` 和可选的 systemd 用户单元使用当前用户私有的 `$XDG_RUNTIME_DIR/omhd-v1.sock`，套接字权限 0600。每条消息为单行 UTF-8 JSON，一条连接处理一次请求。旧版 `quota` 和 `refresh` 文本请求仍然可用。
+
+1. 先发 `{"method":"hello"}`，服务回复 `ready`、`session` 和 `display`。客户端核对 Hyprland 和 Wayland 会话。握手失败或会话不匹配时在调用方直接处理。
+2. `search` 接受 `query`、`scope`（apps、windows、all）和 `limit`（1–100），返回 `results`。应用从 XDG 目录索引，缓存 30 秒。仅窗口查询和带窗口授权的问答会读取窗口快照，监听 `.socket2.sock` 事件使快照失效，最多缓存 5 秒。无法订阅时每次重新读取。Omnibox 输入时直接过滤 Shell 的本地应用、窗口模型，避免每次击键跨进程请求。
+3. `ask` 接受 `provider`、`prompt`、`scopes` 和 `allow_remote_context`，逐行返回 `text`，最后返回 `done` 或 `error`。服务自行加载配置，最多并发两次问答，独立工作进程可在客户端断开或请求超时时终止。客户端不传密钥或提供商配置。若服务环境缺少所需密钥变量，会在采集和调用之前返回 `direct`，由 Shell 直接调用 CLI。提交后断连只提示手动重试，防止重复发送。
+4. `quota` 接受可选的 `refresh`，返回 `providers` 和 `updated`，沿用两分钟非空额度缓存。
 
 ## 数据流示例：Screen Ask（M2 目标）
 
 ```
-Super+Shift+S → Lua bind → global ohmyhypr:screen-ask
+未来的独立入口 → global ohmyhypr:screen-ask
   → Shell 显示选区遮罩 → slurp/grim 截取 PNG
   → omh ask --image <png> "<用户问题>"
   → 多模态 API（待实现）

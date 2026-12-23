@@ -1,5 +1,5 @@
 [Unit]
-Description=ohmyhypr user quota cache
+Description=ohmyhypr desktop search, assistant and quota cache
 
 [Service]
 Type=exec

@@ -69,12 +69,13 @@ Alt+L → bin/omh lock → hyprlock / PAM
 bar AI 额度 → bin/omh quota → cx / agyp / dsh / DeepSeek 官方余额接口或用户配置的命令
 电源菜单 → 确认 → systemctl poweroff / reboot → systemd-logind
 壁纸和主题 → bin/omh → ffmpeg（图片取色）→ theme.json / theme.lua → Quickshell / Hyprland
-AI 问答 → bin/omh ask → 配置的 HTTP API → 模型服务
+AI 问答 → Quickshell.Io.Socket → omhd 或 bin/omh ask → 本机租约（如适用）→ 模型 API
+桌面检索 → bin/omh search → omhd 或本地 XDG applications / hyprctl，按需监听 Hyprland 事件
 ```
 
 ## 检查与维护
 
-- `make doctor` 通过 `bin/omh` 启动，只检查 [doctor.py](../brain/src/ohmyhypr/doctor.py) 中列出的命令是否在 PATH、Hyprland 版本字符串及 AI 配置是否可解析；它不验证服务是否运行、硬件、字体、QML 模块、截图脚本绝对路径或 API 连通性，也不能覆盖本文所有依赖。
+- `make doctor` 通过 `bin/omh` 启动，检查 [doctor.py](../brain/src/ohmyhypr/doctor.py) 中列出的命令是否在 PATH、Hyprland 版本字符串及 AI 配置是否可解析；它也读取显卡指标并校验状态栏配置，但不验证服务是否运行、字体、QML 模块、截图脚本绝对路径或 API 连通性，也不能覆盖本文所有依赖。
 - `make verify` 不启动桌面或验证实时服务。`make dev` 会在当前桌面打开嵌套窗口，应先取得用户同意。
 - 增删或替换外部调用、服务、QML 模块、字体、构建工具时，同步更新本清单的分类、影响、入口和链路，以及 [组件表](components.md)；需要自动检查的命令同时更新 `doctor.py` 和对应文档。
 - `local.lua`、用户主题、主题 hooks、外部模型服务及其自身依赖由使用者按本机情况另行维护，不在仓库默认清单中穷举。
@@ -95,3 +96,5 @@ Quickshell 运行时类型产生的警告不阻塞。导航测试使用 offscree
 可选的 `make verify-shell` 用 Qt 6 的 `qml`、`QtWayland.Compositor`、`QtWayland.Compositor.XdgShell`、`dbus-run-session` 和 `qs` 在独立运行目录编译 Shell 的完整组件树。它使用软件渲染的离屏输出和临时会话总线，不启动真实桌面组件。`make bench-preview` 使用 Python 标准库和 ffmpeg 测量预览开销。
 
 Omnibox 本地检索使用 Quickshell DesktopEntries 和 Hyprland 的 Wayland 窗口对象。选择内容时才按授权范围调用 `hyprctl` 和 `wl-paste`。回环地址的模型调用依赖 GPU Keeper，可用 `[gpu_keeper] url` 选择租约服务，缺失时本机推理停止。外部提供商不需要此服务。
+
+服务通过 Python 标准库的 Unix socket、multiprocessing 和 threading 实现。应用索引读取 XDG 应用目录，窗口缓存按需订阅 Hyprland 的 `.socket2.sock`。非嵌套会话用 `systemctl --user` 导入会话标识并刷新已运行的可选 omhd 用户单元。服务缺失时检索和问答均可直接运行。

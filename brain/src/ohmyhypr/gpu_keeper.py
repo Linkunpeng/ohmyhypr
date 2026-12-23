@@ -29,7 +29,8 @@ def _post(url: str, body: dict[str, Any], timeout: float) -> dict[str, Any]:
         headers={"Content-Type": "application/json"},
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    with opener.open(req, timeout=timeout) as resp:
         raw = resp.read()
     return json.loads(raw) if raw else {}
 
@@ -50,16 +51,16 @@ def lease(cfg: dict[str, Any]) -> Iterator[str | None]:
         )
     except urllib.error.HTTPError as e:
         raise GpuBusy(f"GPU Keeper refused lease (HTTP {e.code})") from e
-    except (urllib.error.URLError, TimeoutError, OSError) as e:
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
         if cfg.get("required"):
             raise GpuBusy(f"GPU Keeper unreachable: {e}") from e
         print(f"omh: GPU Keeper unreachable ({e}); running unmanaged", file=sys.stderr)
         yield None
         return
 
-    lease_id = res.get("lease_id")
+    lease_id = res.get("lease_id") if isinstance(res, dict) else None
     if not lease_id:
-        raise GpuBusy(f"GPU Keeper returned no lease_id: {res}")
+        raise GpuBusy("GPU Keeper returned no lease_id")
 
     stop = threading.Event()
 

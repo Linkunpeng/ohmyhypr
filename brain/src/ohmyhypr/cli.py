@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import signal
 import sys
+import threading
 from pathlib import Path
 
 from . import (
@@ -13,6 +15,7 @@ from . import (
     connectivity,
     context,
     doctor,
+    hypr,
     lockscreen,
     metrics,
     palette,
@@ -22,6 +25,7 @@ from . import (
     tray,
     wallpaper,
 )
+
 
 def _appearance_report(report: dict) -> int:
     print(json.dumps(report, ensure_ascii=False))
@@ -115,6 +119,10 @@ def main(argv: list[str] | None = None) -> int:
     p_ctx = sub.add_parser("ctx", help="print the current desktop context as JSON")
     p_ctx.add_argument("--no-clipboard", action="store_true")
 
+    search = sub.add_parser("search", help="search applications or windows locally")
+    search.add_argument("query", nargs="?", default="")
+    search.add_argument("--scope", choices=["apps", "windows", "all"], default="apps")
+    search.add_argument("--limit", type=int, default=20)
     sub.add_parser("ai-info", help="list configured provider names and models without secrets")
     p_ask = sub.add_parser("ask", help="ask the desktop assistant")
     p_ask.add_argument("prompt", nargs="*")
@@ -168,7 +176,7 @@ def main(argv: list[str] | None = None) -> int:
     pal.add_parser("apply", help="apply a palette JSON file").add_argument("path")
 
     sub.add_parser("lock", help="lock the session with hyprlock")
-    sub.add_parser("daemon", help="run the optional omhd quota service")
+    sub.add_parser("daemon", help="run the optional omhd desktop service")
     quotas = sub.add_parser("quota", help="show AI subscription quotas as JSON")
 
     quotas.add_argument("--set-deepseek-key", action="store_true", help="save a key from a hidden terminal prompt")
@@ -189,6 +197,17 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     cfg = config.load()
 
+    if args.cmd == "search":
+        from . import daemon
+
+        if len(args.query) > 512 or not 1 <= args.limit <= 100:
+            parser.error("search requires a query up to 512 characters and a limit of 1..100")
+        try:
+            print(json.dumps(daemon.search(args.query, args.scope, args.limit), ensure_ascii=False))
+            return 0
+        except hypr.HyprError:
+            print("omh: 无法读取当前窗口", file=sys.stderr)
+            return 1
     if args.cmd == "ai-info":
         print(json.dumps(assistant.info(cfg), ensure_ascii=False))
         return 0
@@ -245,7 +264,13 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(context.snapshot(not args.no_clipboard), ensure_ascii=False, indent=2))
         return 0
     if args.cmd == "ask":
-        return cmd_ask(args, cfg)
+        if threading.current_thread() is not threading.main_thread():
+            return cmd_ask(args, cfg)
+        previous = signal.signal(signal.SIGTERM, assistant.stop)
+        try:
+            return cmd_ask(args, cfg)
+        finally:
+            signal.signal(signal.SIGTERM, previous)
     if args.cmd == "theme":
         return cmd_theme(args)
     try:

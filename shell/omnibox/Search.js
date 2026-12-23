@@ -78,15 +78,3 @@ function move(items, index, step, group) {
     while (i > 0 && items[i - 1].kind === items[i].kind) --i;
     return i;
 }
-
-// A prompt is only transmitted in ask mode. Never inherit context from CLI defaults.
-function askArgs(provider, scopes, confirmed) {
-    if (!provider?.name || (!provider.local && scopes.length && !confirmed)) return [];
-    const args = ["ask", "--stdin", "--jsonl", "--no-context", "--provider", provider.name];
-    for (const scope of scopes) {
-        if (!["windows", "clipboard", "selection"].includes(scope)) return [];
-        args.push("--" + scope);
-    }
-    if (scopes.length && !provider.local) args.push("--allow-remote-context");
-    return args;
-}

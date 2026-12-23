@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import "../../shell/omnibox/AskProtocol.js" as Protocol
 import "../../shell/omnibox/Search.js" as Search
 import "../../shell/omnibox/Calculator.js" as Calculator
 
@@ -48,16 +49,44 @@ TestCase {
     }
 
     function test_contextConsent() {
-        const remote = {name: "r", local: false};
+        const remote = {name: "r", local: false, api_key: "never transmit"};
         const local = {name: "l", local: true};
-        compare(Search.askArgs(null, [], false), []);
-        compare(Search.askArgs(remote, [], false), ["ask", "--stdin", "--jsonl", "--no-context", "--provider", "r"]);
-        compare(Search.askArgs(remote, ["clipboard"], false), []);
-        verify(Search.askArgs(remote, ["selection"], true).includes("--allow-remote-context"));
-        const args = Search.askArgs(local, ["windows"], false);
+        compare(Protocol.plan(null, [], false, "x"), null);
+        const basic = Protocol.plan(remote, [], false, "x");
+        compare(basic.args, ["ask", "--stdin", "--jsonl", "--no-context", "--provider", "r"]);
+        compare(basic.payload, {method: "ask", prompt: "x", provider: "r", scopes: [], allow_remote_context: false});
+        compare(Protocol.plan(remote, ["clipboard"], false, "x"), null);
+        const scopes = ["selection"];
+        const confirmed = Protocol.plan(remote, scopes, true, "a\nb");
+        scopes.pop();
+        compare(confirmed.payload, {method: "ask", prompt: "a b", provider: "r",
+                                    scopes: ["selection"], allow_remote_context: true});
+        verify(confirmed.args.includes("--allow-remote-context"));
+        const args = Protocol.plan(local, ["windows"], false, "x").args;
         verify(args.includes("--windows"));
         verify(!args.includes("--clipboard"));
         verify(!args.includes("--allow-remote-context"));
-        compare(Search.askArgs(local, ["bogus"], false), []);
+        compare(Protocol.plan(local, ["bogus"], false, "x"), null);
+    }
+
+    function test_fallback() {
+        const ready = {ready: true, session: "instance", display: "display"};
+        compare(Protocol.next("connecting", null), "cli");
+        compare(Protocol.next("hello", null), "cli");
+        compare(Protocol.next("hello", ready, "other", "display"), "cli");
+        compare(Protocol.next("hello", ready, "instance", "other"), "cli");
+        compare(Protocol.next("hello", ready, "instance", "display"), "submit");
+        compare(Protocol.next("hello", {ready: true, session: "", display: ""}, "", ""), "submit");
+        compare(Protocol.next("hello", {ready: true}, "", ""), "cli");
+        compare(Protocol.next("submitted", {direct: true}), "cli");
+        compare(Protocol.next("submitted", {direct: true, error: "mock"}), "error");
+        compare(Protocol.next("submitted", null), "interrupted");
+        compare(Protocol.next("submitted", {text: "a"}), "chunk");
+        compare(Protocol.next("streaming", {direct: true}), "interrupted");
+        compare(Protocol.next("streaming", null), "interrupted");
+        compare(Protocol.next("streaming", {error: "mock"}), "error");
+        compare(Protocol.next("streaming", {done: true}), "done");
+        compare(Protocol.next("cli", {direct: true}), "ignore");
+        compare(Protocol.next("finished", null), "ignore");
     }
 }

@@ -58,7 +58,13 @@ def run(cfg: dict[str, Any]) -> int:
         ver = subprocess.run(["Hyprland", "--version"], capture_output=True, text=True).stdout
         print(f"   {ver.splitlines()[0] if ver else '?'}")
 
-    from . import metrics, nvidia, providers
+    from . import config, metrics, nvidia, providers
+
+    try:
+        config.bar_layout(cfg)
+        print(f" {OK} bar          layout valid")
+    except ValueError as exc:
+        print(f" {WARN} bar          {exc}")
 
     monitor = nvidia.Monitor()
     try:

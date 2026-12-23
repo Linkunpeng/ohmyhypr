@@ -19,8 +19,11 @@ return function(s)
 			return
 		end
 
-		hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP OHMYHYPR_ROOT")
-		hl.exec_cmd("systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP OHMYHYPR_ROOT")
+		local session = "WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE XDG_CURRENT_DESKTOP OHMYHYPR_ROOT"
+		hl.exec_cmd("dbus-update-activation-environment --systemd " .. session)
+		-- A login-enabled omhd may have started before Wayland was ready.
+		hl.exec_cmd("systemctl --user import-environment " .. session
+			.. " && systemctl --user is-active --quiet omhd.service && systemctl --user try-restart omhd.service")
 		hl.exec_cmd("fcitx5")
 		hl.exec_cmd("wl-paste --type text --watch cliphist store")
 		hl.exec_cmd("wl-paste --type image --watch cliphist store")

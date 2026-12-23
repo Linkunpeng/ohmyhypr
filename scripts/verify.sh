@@ -8,7 +8,9 @@ out="$(Hyprland --verify-config -c "$REPO/hypr/hyprland.lua" 2>&1 | tail -1)"
 echo "    $out"
 [[ "$out" == "config ok" ]]
 
-echo "==> screenshot: syntax"
+echo "==> scripts: syntax"
+bash -n "$REPO/scripts/switch.sh"
+python3 -m py_compile "$REPO/scripts/bench-preview.py" "$REPO/scripts/verify-shell.py"
 bash -n "$REPO/scripts/screenshot.sh"
 python3 -m py_compile "$REPO/scripts/freeze.py"
 
@@ -16,7 +18,7 @@ echo "==> brain: py_compile"
 python3 -m py_compile "$REPO"/brain/src/ohmyhypr/*.py
 echo "    ok"
 
-echo "==> brain: provider tests"
+echo "==> brain: unit and integration tests"
 PYTHONPATH="$REPO/brain/src" python3 -m unittest discover -s "$REPO/brain/tests"
 
 if command -v ruff >/dev/null; then

@@ -71,8 +71,8 @@
 快捷键说明、网络和额度面板用 j/k 滚动。网络与额度面板按 r 刷新。输入框沿用文本编辑行为。
 
 可运行 `bin/omh daemon` 启动前台服务（安装 CLI 后也可运行 `omhd`），Ctrl+C 停止。
-服务只接受额度读取和刷新，使用私有 `$XDG_RUNTIME_DIR/omhd-v1.sock`。
-非空结果在内存保留 120 秒，按请求更新，配置变更后下次查询重读。
+服务使用私有 `$XDG_RUNTIME_DIR/omhd-v1.sock`，支持额度读取与刷新、本地检索和流式问答。详见[服务协议](architecture.md#本地服务)。
+非空额度结果在内存保留 120 秒，按请求更新，配置变更后下次查询重读。
 服务不可用时 CLI 直接查询。额度面板按实际查询时间复用结果，全部失败时标记旧数据。
 
 [PanelButton](../shell/components/PanelButton.qml) 统一网络和通知操作的鼠标、焦点、键盘激活及禁用状态。
@@ -90,7 +90,7 @@ systemctl --user enable --now omhd.service
 systemctl --user is-active omhd.service
 ```
 
-仓库移动后需重新生成单元。用 `systemctl --user disable --now omhd.service` 停用并取消自启动。
+非嵌套会话启动时导入 Wayland 与 Hyprland 会话变量，并仅对已运行的用户单元执行 `try-restart`。首次安装的服务若缺少会话变量，Shell 会回退到 CLI。仓库移动后需重新生成单元。用 `systemctl --user disable --now omhd.service` 停用并取消自启动。
 
 ### 面板容器与状态
 
